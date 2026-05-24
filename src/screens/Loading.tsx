@@ -70,8 +70,8 @@ export const LoadingScreen: React.FC = () => {
           const base64 = reader.result as string;
 
           // Progressive UI feedback
-          const stepTimeout1 = setTimeout(() => !cancelled && setCurrentStep(1), 1000);
-          const stepTimeout2 = setTimeout(() => !cancelled && setCurrentStep(2), 2500);
+          setTimeout(() => !cancelled && setCurrentStep(1), 1000);
+          setTimeout(() => !cancelled && setCurrentStep(2), 2500);
 
           try {
             // Call backend API

@@ -561,7 +561,7 @@ export const ResultScreen: React.FC = () => {
               onClick={() => handleFeedback('yes')}
             />
             <FbBtn
-              icon={<Icon.Thumb size={14} style={{ transform: 'rotate(180deg)' }} />}
+              icon={<span style={{ transform: 'rotate(180deg)', display: 'inline-block' }}><Icon.Thumb size={14} /></span>}
               label="No"
               onClick={() => handleFeedback('no')}
             />

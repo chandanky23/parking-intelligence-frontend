@@ -232,7 +232,9 @@ export const CameraScreen: React.FC = () => {
           }}
           onClick={handleFlashToggle}
         >
-          <Icon.Flash size={20} style={{ color: flashEnabled ? '#FFD062' : '#fff' }} />
+          <span style={{ color: flashEnabled ? '#FFD062' : '#fff' }}>
+            <Icon.Flash size={20} />
+          </span>
         </button>
       </div>
 
