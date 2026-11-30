@@ -24,10 +24,14 @@ Without Supabase the app still works: results live in the tab, rate limits are i
 ## Deploy (Vercel)
 Import the folder as a project (framework: Next.js), set env vars from `.env.example`, function region `fra1`.
 
+## Legal details (Impressum / privacy controller)
+Set `LEGAL_NAME`, `LEGAL_ADDRESS` (one line) and `LEGAL_EMAIL` in Vercel → Settings → Environment Variables, then redeploy (the legal pages are built at deploy time). Not stored in git.
+
 ## Structure
 - `app/[lang]/*` – pages (static shells, client islands)
 - `app/api/*` – scan, scans/[id], events (consent-aware), me (consent/profile/export/delete), health
 - `lib/rules` – rules engine + Berlin time + German holidays (tested)
 - `lib/ai` – Gemini structured-output reader (fast model → strong model escalation) + StVO prompt
+- `lib/signs` – sign-guide catalogue (verified against the StVO) and the verified-number allow-list
 - `lib/i18n` – de/en dictionaries, legal drafts (fill placeholders in `legal.ts`!)
 - `supabase/migrations` – schema with RLS, rate-limit function, retention

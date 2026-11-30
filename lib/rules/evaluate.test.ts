@@ -134,3 +134,26 @@ describe("evaluate", () => {
     expect(v.status).toBe("unclear");
   });
 });
+
+describe("fast Berlin time", () => {
+  it("matches the Intl reference across years, DST switches and midnights", async () => {
+    const { localParts, localPartsIntl } = await import("./time");
+    const instants: number[] = [];
+    // every 7 minutes for 2024-2031 would be ~4M; sample densely around DST switches and randomly elsewhere
+    for (const y of [2024, 2025, 2026, 2027, 2028, 2029, 2030, 2031]) {
+      for (const m of [2, 9]) {
+        const last = new Date(Date.UTC(y, m + 1, 0));
+        const sw = Date.UTC(y, m, last.getUTCDate() - last.getUTCDay(), 1);
+        for (let k = -150; k <= 150; k += 5) instants.push(sw + k * 60_000);
+      }
+    }
+    let seed = 12345;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+    for (let i = 0; i < 20000; i++) instants.push(Date.UTC(2024, 0, 1) + Math.floor(rnd() * 8 * 365 * 86400_000));
+    const bad = instants.filter((ms) => {
+      const a = localParts(new Date(ms)), b = localPartsIntl(new Date(ms));
+      return a.date !== b.date || a.day !== b.day || a.minutes !== b.minutes;
+    });
+    expect(bad).toEqual([]);
+  });
+});

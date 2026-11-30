@@ -161,3 +161,9 @@ button.pill[aria-pressed="true"] { background: var(--ink); color: var(--paper); 
 .skeleton { background: linear-gradient(90deg, var(--cream-2), var(--paper), var(--cream-2)); background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: var(--r-md); }
 @keyframes shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* sign guide */
+.timebar { position: sticky; top: 0; z-index: 20; background: var(--cream); border-bottom: 0.5px solid var(--line); margin: 0 -20px; padding: 10px 20px; display: flex; flex-direction: column; gap: 8px; }
+.mini { border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.35; }
+.mini strong { font-size: 15px; }
+.mini-label { font-size: 12px; opacity: 0.8; }

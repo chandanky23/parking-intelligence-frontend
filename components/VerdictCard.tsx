@@ -30,16 +30,14 @@ const ICONS = {
 
 const parkable = (s: string) => s === "allowed" || s === "allowed_conditions";
 
-export function VerdictCard({
-  v, kind, lang, now, t,
-}: {
-  v: Verdict;
-  kind: ReadingKind;
-  lang: Locale;
-  now: Date;
-  t: Pick<Dict, "verdict" | "req">;
-}) {
-  const T = t.verdict;
+/** Headline and sub line shown for a verdict (shared by the result screen and the sign guide). */
+export function describeVerdict(
+  v: Verdict,
+  kind: ReadingKind,
+  lang: Locale,
+  now: Date,
+  T: Dict["verdict"],
+): { headline: string; sub: string | null } {
   const time = (iso: string) => smartTime(lang, iso, now);
   let headline: string = T[v.status];
   let sub: string | null = null;
@@ -57,6 +55,21 @@ export function VerdictCard({
   } else if (v.nextChange && parkable(v.nextChange.status)) {
     sub = fmt(T.allowedFrom, { time: time(v.nextChange.at) });
   }
+  return { headline, sub };
+}
+
+export function VerdictCard({
+  v, kind, lang, now, t,
+}: {
+  v: Verdict;
+  kind: ReadingKind;
+  lang: Locale;
+  now: Date;
+  t: Pick<Dict, "verdict" | "req">;
+}) {
+  const T = t.verdict;
+  const time = (iso: string) => smartTime(lang, iso, now);
+  const { headline, sub } = describeVerdict(v, kind, lang, now, T);
 
   const Badge = ICONS[v.status];
   return (

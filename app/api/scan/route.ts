@@ -5,6 +5,7 @@ import { consumeScan } from "@/lib/server/ratelimit";
 import { dailyVisitorHash } from "@/lib/server/identity";
 import { currentUserId, userClient } from "@/lib/supabase/server";
 import { apiError } from "@/lib/server/http";
+import { sanitizeReading } from "@/lib/signs/verified";
 
 export const maxDuration = 45;
 
@@ -37,7 +38,9 @@ export async function POST(req: Request) {
 
   let reading, model: string;
   try {
-    ({ reading, model } = await readSign(base64, mimeType, input.lang));
+    const read = await readSign(base64, mimeType, input.lang);
+    reading = sanitizeReading(read.reading);
+    model = read.model;
   } catch (err) {
     if (err instanceof ReadError) {
       console.error("scan read failed", err.code, err.message);

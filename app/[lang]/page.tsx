@@ -55,8 +55,16 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       <div className="stack mt-auto" style={{ gap: 12 }}>
         <ActiveSpot lang={l} title={t.home.mySpots} until={t.home.spotUntil} />
         <ScanActions lang={lang} scan={t.home.scan} upload={t.home.upload} />
-        <Link href={`/${lang}/demo`} className="btn btn--text" style={{ alignSelf: "center" }}>
-          {t.home.demo} →
+        <Link href={`/${lang}/signs`} className="card row" style={{ textDecoration: "none", gap: 12, padding: 14 }}>
+          <span className="btn btn--icon" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
+            <Icon.Book size={18} />
+          </span>
+          <span className="grow">
+            <span className="h3">{t.signs.linkTitle}</span>
+            <br />
+            <span className="small">{t.signs.linkSub}</span>
+          </span>
+          <span style={{ transform: "rotate(180deg)", display: "inline-flex" }}><Icon.Back size={16} /></span>
         </Link>
       </div>
 

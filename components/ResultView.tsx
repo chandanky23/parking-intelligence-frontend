@@ -9,6 +9,7 @@ import { fetchScan, sendFeedback } from "@/lib/client/api";
 import { track } from "@/lib/client/track";
 import { evaluate } from "@/lib/rules/evaluate";
 import { SAMPLES } from "@/lib/demo";
+import { verifiedCode } from "@/lib/signs/verified";
 import { Icon } from "./Icon";
 import { VerdictCard } from "./VerdictCard";
 import { ParkSheet } from "./ParkSheet";
@@ -134,7 +135,7 @@ export function ResultView({ lang, t }: { lang: Locale; t: T }) {
         {r.signs.length > 0 && (
           <div className="chips" aria-label={t.result.signs}>
             {r.signs.map((s, i) => (
-              <span key={i} className="pill">{s.code ? <span className="mono muted">{s.code}</span> : null}{s.name}</span>
+              <span key={i} className="pill">{verifiedCode(s.code) ? <span className="mono muted">{verifiedCode(s.code)}</span> : null}{s.name}</span>
             ))}
           </div>
         )}

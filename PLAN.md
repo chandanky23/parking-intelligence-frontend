@@ -14,6 +14,8 @@ Status: **Phase 1 built & verified locally; Supabase (Frankfurt) live** · Last 
 - ✅ Supabase project `driver-intelligence` (eu-central-1): schema + RLS applied, anonymous sign-ins on
 - ✅ Retention job scheduled (pg_cron `di-retention`, tested); Turnstile CAPTCHA wired in code + `scripts/enable-captcha.sh` (needs your real Cloudflare keys)
 - ✅ Reminders + Web Push: service worker, VAPID, `/api/reminders`, `/api/push/subscribe`, `/api/cron/reminders`, planner (5/15/30/60 min before, or 1/2/3 h timers), universal calendar-file fallback (`/api/ics`). Verified in real Chrome: subscribe → schedule → cron → notification shown. Scheduler for production: `scripts/schedule-reminders.sh <url>` (run after deploy)
+- ✅ Sign guide (Schilder-Lexikon) at `/signs`: 28 entries verified against the official StVO text (Anlage 2/3, §§ 12–13), live "what applies at this time" check with a time picker, profile-aware; replaces `/demo` (redirect). Sign numbers are only shown when verified (`lib/signs/verified.ts`); the scanner now strips unverified numbers.
+- ✅ Impressum/controller details come from `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` env vars (not in git)
 - ⏳ Next: ticket explainer, then Phase 2 nearby map (OSM)
 - ⏳ Before public launch: Gemini paid tier, fill legal placeholders, deploy to Vercel (fra1), Turnstile CAPTCHA on anonymous sign-in
 

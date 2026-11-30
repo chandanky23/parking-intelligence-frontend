@@ -105,4 +105,10 @@ export const Icon = {
       <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14" />
     </svg>
   ),
+  Book: ({ size = 18 }: P) => (
+    <svg {...s(size)} {...stroke} strokeWidth={1.7}>
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z" />
+      <path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" />
+    </svg>
+  ),
 };

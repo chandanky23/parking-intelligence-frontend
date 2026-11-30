@@ -28,6 +28,7 @@ export const EVENT_SCHEMAS = {
     leadMin: z.number().int().min(0).max(1440),
   }),
   push_permission: z.object({ result: z.enum(["ok", "denied", "error"]) }),
+  sign_opened: z.object({ id: z.string().min(1).max(24) }),
   demo_opened: z.object({ sample: z.string().max(20) }),
   consent_set: z.object({ analytics: z.boolean(), location: z.boolean(), ai: z.boolean() }),
 } as const;

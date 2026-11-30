@@ -14,6 +14,7 @@ const fmt = new Intl.DateTimeFormat("en-GB", {
 });
 
 const WD: Record<string, Day> = { Mon: "mo", Tue: "tu", Wed: "we", Thu: "th", Fri: "fr", Sat: "sa", Sun: "su" };
+const DAY_BY_UTC_INDEX: Day[] = ["su", "mo", "tu", "we", "th", "fr", "sa"];
 
 export interface LocalParts {
   /** YYYY-MM-DD in Berlin */
@@ -23,13 +24,46 @@ export interface LocalParts {
   minutes: number;
 }
 
-export function localParts(d: Date): LocalParts {
+/** Reference implementation via Intl (slow; kept for tests and as documentation of the fast path). */
+export function localPartsIntl(d: Date): LocalParts {
   const p: Record<string, string> = {};
   for (const part of fmt.formatToParts(d)) p[part.type] = part.value;
   return {
     date: `${p.year}-${p.month}-${p.day}`,
     day: WD[p.weekday],
     minutes: Number(p.hour) * 60 + Number(p.minute),
+  };
+}
+
+/**
+ * Europe/Berlin is UTC+1 (CET) and UTC+2 (CEST). EU rule: summer time runs from 01:00 UTC on the last Sunday
+ * of March to 01:00 UTC on the last Sunday of October. Closed-form, ~50x faster than Intl; verified against Intl in tests.
+ * (If the EU ever abolishes the clock change, update here.)
+ */
+const dstWindow = new Map<number, [number, number]>();
+function lastSunday1amUtc(year: number, monthIndex: number): number {
+  const last = new Date(Date.UTC(year, monthIndex + 1, 0));
+  return Date.UTC(year, monthIndex, last.getUTCDate() - last.getUTCDay(), 1);
+}
+function berlinOffsetMs(utcMs: number): number {
+  const year = new Date(utcMs).getUTCFullYear();
+  let w = dstWindow.get(year);
+  if (!w) {
+    w = [lastSunday1amUtc(year, 2), lastSunday1amUtc(year, 9)];
+    dstWindow.set(year, w);
+  }
+  return utcMs >= w[0] && utcMs < w[1] ? 7_200_000 : 3_600_000;
+}
+
+const two = (n: number) => (n < 10 ? "0" + n : String(n));
+
+export function localParts(d: Date): LocalParts {
+  const ms = d.getTime();
+  const t = new Date(ms + berlinOffsetMs(ms));
+  return {
+    date: `${t.getUTCFullYear()}-${two(t.getUTCMonth() + 1)}-${two(t.getUTCDate())}`,
+    day: DAY_BY_UTC_INDEX[t.getUTCDay()],
+    minutes: t.getUTCHours() * 60 + t.getUTCMinutes(),
   };
 }
 

@@ -18,7 +18,7 @@ export const SAMPLES: Sample[] = [
       kind: "parking_sign",
       signs: [
         { code: "315", name: l === "de" ? "Parken halb auf Gehwegen" : "Parking half on the pavement" },
-        { code: "1040-32", name: l === "de" ? "Parkscheibe 2 Std." : "Parking disc 2 hours" },
+        { name: l === "de" ? "Parkscheibe 2 Std." : "Parking disc 2 hours" },
       ],
       regulations: [
         { kind: "parking_allowed", placement: "half_pavement", arrow: "left" },
