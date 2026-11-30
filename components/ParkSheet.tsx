@@ -17,7 +17,7 @@ export function ParkSheet({
   verdict: Verdict;
   scanId?: string;
   temporary: boolean;
-  t: Pick<Dict, "park" | "remind" | "verdict">;
+  t: Pick<Dict, "park" | "remind" | "verdict" | "install">;
   onClose: () => void;
 }) {
   const t = dict.park;
@@ -78,7 +78,7 @@ export function ParkSheet({
             spot={spot}
             spotPath={shareUrl.slice(location.origin.length)}
             temporary={temporary}
-            t={{ remind: dict.remind, verdict: dict.verdict }}
+            t={{ remind: dict.remind, verdict: dict.verdict, install: dict.install }}
           />
         )}
         {spot && (

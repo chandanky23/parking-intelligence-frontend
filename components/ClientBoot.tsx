@@ -5,6 +5,7 @@ import { consentStore, useMounted, type Consent } from "@/lib/client/store";
 import { ensureAnonymousSession } from "@/lib/supabase/browser";
 import { saveMe } from "@/lib/client/api";
 import { track } from "@/lib/client/track";
+import { refreshPush } from "@/lib/client/push";
 
 export const OPEN_CONSENT = "di:consent:open";
 
@@ -33,7 +34,13 @@ export function ClientBoot({ consent: t }: { consent: Dict["consent"] }) {
   }, []);
 
   useEffect(() => {
-    if (consent) void ensureAnonymousSession();
+    if (!consent) return;
+    void ensureAnonymousSession().then((id) => {
+      if (id && !sessionStorage.getItem("di.pushRefreshed")) {
+        sessionStorage.setItem("di.pushRefreshed", "1");
+        void refreshPush();
+      }
+    });
   }, [consent]);
 
   const decide = async (c: Omit<Consent, "v" | "at">) => {

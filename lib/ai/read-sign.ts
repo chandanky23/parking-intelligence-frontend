@@ -17,7 +17,7 @@ export const STRONG_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash";
 export const MODEL = FAST_MODEL;
 
 export class ReadError extends Error {
-  constructor(public code: "ai_unavailable" | "ai_bad_output", message: string) {
+  constructor(public code: "ai_unavailable" | "ai_busy" | "ai_bad_output", message: string) {
     super(message);
   }
 }
@@ -51,7 +51,9 @@ async function callModel(
     });
     text = res.text;
   } catch (err) {
-    throw new ReadError("ai_unavailable", err instanceof Error ? err.message.slice(0, 200) : "AI request failed");
+    const message = err instanceof Error ? err.message.slice(0, 200) : "AI request failed";
+    // Google's per-minute quota (free tier: 15 requests/min per model) → tell the user to retry shortly
+    throw new ReadError(/429|quota|RESOURCE_EXHAUSTED/i.test(message) ? "ai_busy" : "ai_unavailable", message);
   }
 
   let json: unknown;

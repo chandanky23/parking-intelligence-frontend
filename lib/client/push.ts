@@ -58,3 +58,29 @@ export async function enablePush(): Promise<"ok" | "denied" | "error"> {
     return "error";
   }
 }
+
+/**
+ * Keep the server's copy of this device's push subscription fresh. Subscriptions can silently become invalid
+ * (e.g. after an iOS update); re-subscribing and re-registering on app open heals that. No-op unless the user
+ * already granted notifications, so it never prompts.
+ */
+export async function refreshPush(): Promise<void> {
+  try {
+    if (!VAPID || typeof Notification === "undefined" || Notification.permission !== "granted") return;
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    await navigator.serviceWorker.ready;
+    const sub =
+      (await reg.pushManager.getSubscription()) ??
+      (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyToBytes(VAPID) }));
+    const json = sub.toJSON();
+    await fetch(`${BASE}/api/push/subscribe`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
+    });
+  } catch {
+    // best effort
+  }
+}

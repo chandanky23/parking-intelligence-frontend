@@ -16,6 +16,7 @@ Status: **Phase 1 built & verified locally; Supabase (Frankfurt) live** · Last 
 - ✅ Reminders + Web Push: service worker, VAPID, `/api/reminders`, `/api/push/subscribe`, `/api/cron/reminders`, planner (5/15/30/60 min before, or 1/2/3 h timers), universal calendar-file fallback (`/api/ics`). Verified in real Chrome: subscribe → schedule → cron → notification shown. Scheduler for production: `scripts/schedule-reminders.sh <url>` (run after deploy)
 - ✅ Sign guide (Schilder-Lexikon) at `/signs`: 28 entries verified against the official StVO text (Anlage 2/3, §§ 12–13), live "what applies at this time" check with a time picker, profile-aware; replaces `/demo` (redirect). Sign numbers are only shown when verified (`lib/signs/verified.ts`); the scanner now strips unverified numbers.
 - ✅ Impressum/controller details come from `LEGAL_NAME`, `LEGAL_ADDRESS`, `LEGAL_EMAIL` env vars (not in git)
+- ✅ Owner statistics views (`analytics.*` in Supabase), accuracy test harness (`npm run eval`, 54/54 on the synthetic set; real photos still needed), security headers, a11y fixes (contrast), iPhone install help (Safari/Chrome/in-app detection), silent push-subscription refresh, friendly "busy" error for Gemini quota (key is on the FREE tier: 15 requests/min per model)
 - ⏳ Next: ticket explainer, then Phase 2 nearby map (OSM)
 - ⏳ Before public launch: Gemini paid tier, fill legal placeholders, deploy to Vercel (fra1), Turnstile CAPTCHA on anonymous sign-in
 

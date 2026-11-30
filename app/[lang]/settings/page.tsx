@@ -18,7 +18,7 @@ export default async function SettingsPage({ params }: PageProps<"/[lang]/settin
         <h1 className="h3">{t.settings.title}</h1>
         <LangSwitch lang={lang as Locale} />
       </header>
-      <SettingsForm lang={lang as Locale} t={t.settings} />
+      <SettingsForm lang={lang as Locale} t={t.settings} install={t.install} />
       <nav className="row small" style={{ justifyContent: "center", gap: 16 }}>
         <Link href={`/${lang}/about`}>{t.common.about}</Link>
         <Link href={`/${lang}/privacy`}>{t.common.privacy}</Link>

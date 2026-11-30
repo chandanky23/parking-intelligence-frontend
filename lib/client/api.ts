@@ -6,7 +6,7 @@ import type { Locale } from "@/lib/i18n/config";
 const BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 
 export type ScanErrorCode =
-  | "invalid_image" | "too_large" | "rate_limited" | "ai_unavailable" | "ai_bad_output" | "server_error" | "network";
+  | "invalid_image" | "too_large" | "rate_limited" | "ai_unavailable" | "ai_busy" | "ai_bad_output" | "server_error" | "network";
 
 export class ScanError extends Error {
   constructor(public code: ScanErrorCode) {

@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   } catch (err) {
     if (err instanceof ReadError) {
       console.error("scan read failed", err.code, err.message);
-      return apiError(err.code, err.code === "ai_unavailable" ? 503 : 502);
+      return apiError(err.code, err.code === "ai_bad_output" ? 502 : 503);
     }
     throw err;
   }

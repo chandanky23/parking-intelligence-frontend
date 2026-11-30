@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval:make": "tsx scripts/eval/make-synthetic.tsx",
+    "eval": "tsx --conditions=react-server --env-file=.env.local scripts/eval/run.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
@@ -26,6 +28,8 @@
     "@types/web-push": "^3.6.4",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "server-only": "^0.0.1",
+    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }

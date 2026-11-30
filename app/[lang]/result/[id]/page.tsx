@@ -15,7 +15,7 @@ export default async function ResultPage() {
     <Suspense fallback={<main className="app"><div className="skeleton" style={{ height: 180, marginTop: 56 }} /></main>}>
       <ResultView
         lang={lang as Locale}
-        t={{ verdict: t.verdict, req: t.req, result: t.result, park: t.park, remind: t.remind, common: t.common }}
+        t={{ verdict: t.verdict, req: t.req, result: t.result, park: t.park, remind: t.remind, install: t.install, common: t.common }}
       />
     </Suspense>
   );

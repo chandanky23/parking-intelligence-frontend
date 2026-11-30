@@ -14,7 +14,7 @@ import { Icon } from "./Icon";
 import { VerdictCard } from "./VerdictCard";
 import { ParkSheet } from "./ParkSheet";
 
-type T = Pick<Dict, "verdict" | "req" | "result" | "park" | "remind" | "common">;
+type T = Pick<Dict, "verdict" | "req" | "result" | "park" | "remind" | "install" | "common">;
 
 function useNow(intervalMs = 30_000) {
   const [now, setNow] = useState(() => new Date());
@@ -175,7 +175,7 @@ export function ResultView({ lang, t }: { lang: Locale; t: T }) {
           verdict={verdict}
           scanId={scan.demo ? undefined : scan.id}
           temporary={regs.some((x) => !!x.validFrom)}
-          t={{ park: t.park, remind: t.remind, verdict: t.verdict }}
+          t={{ park: t.park, remind: t.remind, verdict: t.verdict, install: t.install }}
           onClose={() => setParkOpen(false)}
         />
       )}

@@ -160,7 +160,7 @@ export function SignGuide({
           {presets.map(([id, label]) => (
             <button key={id} className="pill" aria-pressed={preset === id} onClick={() => setPreset(id)}>{label}</button>
           ))}
-          <label className="pill" aria-pressed={preset === "custom"} style={{ cursor: "pointer", gap: 4 }}>
+          <label className="pill" data-on={preset === "custom"} style={{ cursor: "pointer", gap: 4 }}>
             {S.custom}
             <input
               type="datetime-local"

@@ -8,10 +8,11 @@ import { saveMe } from "@/lib/client/api";
 import { track } from "@/lib/client/track";
 import { browserClient } from "@/lib/supabase/browser";
 import { OPEN_CONSENT } from "./ClientBoot";
+import { InstallHelp } from "./InstallHelp";
 
 const VEHICLES: VehicleType[] = ["car", "camper", "motorcycle", "truck", "bus", "trailer"];
 
-export function SettingsForm({ lang, t }: { lang: Locale; t: Dict["settings"] }) {
+export function SettingsForm({ lang, t, install }: { lang: Locale; t: Dict["settings"]; install: Dict["install"] }) {
   const profile = profileStore.use();
   const [toast, setToast] = useState<string | null>(null);
 
@@ -88,6 +89,8 @@ export function SettingsForm({ lang, t }: { lang: Locale; t: Dict["settings"] })
           </label>
         </div>
       </section>
+
+      <InstallHelp t={install} />
 
       <section className="card stack">
         <h2 className="h3">{t.privacy}</h2>

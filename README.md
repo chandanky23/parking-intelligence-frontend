@@ -24,6 +24,19 @@ Without Supabase the app still works: results live in the tab, rate limits are i
 ## Deploy (Vercel)
 Import the folder as a project (framework: Next.js), set env vars from `.env.example`, function region `fra1`.
 
+## Statistics (owner only)
+Supabase Dashboard → SQL editor: `select * from analytics.daily;` (also `analytics.verdict_mix`, `top_signs`, `scan_errors`,
+`consent_rates`, `devices`, `scan_quality`). Anonymous counts only; the schema is not exposed by the public API.
+
+## Accuracy test for the scanner
+```bash
+npm run eval:make                      # builds 54 labelled test images (18 situations x clean/tilt/harsh) in eval/synthetic
+npm run eval                           # scores them through the real reading pipeline (paced under the free-tier 15 req/min limit)
+npm run eval -- --dir eval/real --init # your own photos: drafts eval/real/cases.json from the model; CORRECT it by hand
+npm run eval -- --dir eval/real        # score your real photos
+```
+The synthetic set measures reading of panel text and rule logic plus image-quality robustness. It does NOT replace real photos.
+
 ## Legal details (Impressum / privacy controller)
 Set `LEGAL_NAME`, `LEGAL_ADDRESS` (one line) and `LEGAL_EMAIL` in Vercel → Settings → Environment Variables, then redeploy (the legal pages are built at deploy time). Not stored in git.
 

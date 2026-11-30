@@ -5,6 +5,7 @@ export type ApiErrorCode =
   | "too_large"
   | "rate_limited"
   | "ai_unavailable"
+  | "ai_busy"
   | "ai_bad_output"
   | "server_error"
   | "not_found"

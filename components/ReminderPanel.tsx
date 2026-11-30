@@ -10,8 +10,9 @@ import { spotStore, useMounted, type Spot } from "@/lib/client/store";
 import { ensureAnonymousSession } from "@/lib/supabase/browser";
 import { track } from "@/lib/client/track";
 import { Icon } from "./Icon";
+import { InstallHelp } from "./InstallHelp";
 
-type T = Pick<Dict, "remind" | "verdict">;
+type T = Pick<Dict, "remind" | "verdict" | "install">;
 
 /** Reminder choices + push opt-in + calendar fallback for a just-saved parking spot. */
 export function ReminderPanel({
@@ -124,13 +125,7 @@ export function ReminderPanel({
               {busy ? R.working : R.set}
             </button>
           )}
-          {support === "ios-install" && (
-            <div className="small" style={{ background: "var(--cream)", borderRadius: 12, padding: 12 }}>
-              <strong>{R.iosTitle}</strong>
-              <br />
-              {R.iosBody}
-            </div>
-          )}
+          {support === "ios-install" && <InstallHelp t={t.install} />}
           {support === "denied" && <p className="small" style={{ margin: 0, color: "var(--warn)" }}>{R.denied}</p>}
           {support === "unsupported" && <p className="small" style={{ margin: 0 }}>{R.unsupported}</p>}
           {message && <p className="small" role="alert" style={{ margin: 0, color: "var(--warn)" }}>{message}</p>}

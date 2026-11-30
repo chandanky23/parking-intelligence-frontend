@@ -40,3 +40,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# accuracy test data and results (generated or private photos)
+/eval/synthetic/
+/eval/results/
+/eval/real/*.jpg
+/eval/real/*.jpeg
+/eval/real/*.png
+/eval/real/*.heic
+/eval/real/*.webp

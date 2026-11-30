@@ -7,7 +7,7 @@
   --line-strong: #c9c2ae;
   --ink: #15120e;
   --ink-2: #2a2620;
-  --muted: #6e6a60;
+  --muted: #5c5850;
   --muted-2: #9a9486;
   --accent: #1f4dff;
   --accent-soft: #e6ecff;
@@ -100,7 +100,7 @@ img { max-width: 100%; display: block; }
 .pill { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; background: var(--cream-2); border: 0.5px solid var(--line); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 button.pill { cursor: pointer; font-family: inherit; color: inherit; }
-button.pill[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button.pill[aria-pressed="true"], label.pill[data-on="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .seg { display: inline-flex; background: var(--cream-2); border-radius: 999px; padding: 3px; border: 0.5px solid var(--line); }
 .seg a, .seg button { border: 0; background: none; font-family: var(--mono); font-size: 12px; padding: 6px 10px; border-radius: 999px; text-decoration: none; color: var(--muted); cursor: pointer; }
 .seg [aria-current="true"] { background: var(--paper); color: var(--ink); box-shadow: var(--shadow-sm); }
@@ -166,4 +166,4 @@ button.pill[aria-pressed="true"] { background: var(--ink); color: var(--paper); 
 .timebar { position: sticky; top: 0; z-index: 20; background: var(--cream); border-bottom: 0.5px solid var(--line); margin: 0 -20px; padding: 10px 20px; display: flex; flex-direction: column; gap: 8px; }
 .mini { border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 14px; line-height: 1.35; }
 .mini strong { font-size: 15px; }
-.mini-label { font-size: 12px; opacity: 0.8; }
+.mini-label { font-size: 12px; font-weight: 500; }
