@@ -1,0 +1,45 @@
+import { z } from "zod";
+
+/**
+ * The ONLY events the server accepts. No free text, no raw coordinates, no PII.
+ * Add new events here with a strict props schema.
+ */
+const status = z.enum(["allowed", "allowed_conditions", "residents_only", "not_allowed", "unclear"]);
+
+export const EVENT_SCHEMAS = {
+  app_opened: z.object({ standalone: z.boolean().optional() }),
+  scan_started: z.object({ source: z.enum(["camera", "upload", "demo"]) }),
+  scan_completed: z.object({
+    status,
+    kind: z.enum(["parking_sign", "other_traffic_sign", "not_a_sign"]),
+    signCodes: z.array(z.string().max(12)).max(10),
+    confidence: z.enum(["low", "medium", "high"]),
+    personalised: z.boolean(),
+    latencyMs: z.number().int().nonnegative().max(120_000),
+  }),
+  scan_failed: z.object({ code: z.string().max(40) }),
+  scan_feedback: z.object({ value: z.enum(["correct", "wrong"]), status }),
+  park_here: z.object({ status, hasLimit: z.boolean() }),
+  spot_shared: z.object({ channel: z.enum(["google_maps", "whatsapp", "native", "copy"]) }),
+  profile_updated: z.object({ fields: z.array(z.enum(["residentZone", "ev", "disabledBadge", "vehicle"])) }),
+  reminder_set: z.object({
+    kind: z.enum(["parking_expiry", "rule_change", "temp_no_parking"]),
+    channel: z.enum(["push", "calendar"]),
+    leadMin: z.number().int().min(0).max(1440),
+  }),
+  push_permission: z.object({ result: z.enum(["ok", "denied", "error"]) }),
+  demo_opened: z.object({ sample: z.string().max(20) }),
+  consent_set: z.object({ analytics: z.boolean(), location: z.boolean(), ai: z.boolean() }),
+} as const;
+
+export type EventName = keyof typeof EVENT_SCHEMAS;
+export type EventProps<N extends EventName> = z.input<(typeof EVENT_SCHEMAS)[N]>;
+
+export const eventEnvelope = z.object({
+  name: z.string(),
+  props: z.record(z.string(), z.unknown()).default({}),
+  /** ~1.2 km geohash, only sent with location consent */
+  geohash: z.string().regex(/^[0-9b-hjkmnp-z]{1,7}$/).optional(),
+  consent: z.object({ analytics: z.boolean(), location: z.boolean(), ai: z.boolean() }),
+  appVersion: z.string().max(20).optional(),
+});
