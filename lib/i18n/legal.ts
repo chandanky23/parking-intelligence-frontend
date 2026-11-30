@@ -1,0 +1,148 @@
+import type { Locale } from "./config";
+
+/**
+ * DRAFT legal texts. Set the LEGAL_* variables and have the texts reviewed before public launch.
+ * Not legal advice.
+ */
+/**
+ * Controller / Impressum details come from environment variables so they never land in git history:
+ *   LEGAL_NAME, LEGAL_ADDRESS (one line, e.g. "Musterstraße 1, 10115 Berlin"), LEGAL_EMAIL
+ * Set them in Vercel (Settings → Environment Variables) and redeploy; the legal pages are built at deploy time.
+ */
+const env = (key: string, fallback: string) =>
+  process.env[key]?.trim() || fallback;
+export const OWNER = {
+  name: env("LEGAL_NAME", "[Vorname Nachname]"),
+  address: env("LEGAL_ADDRESS", "[Straße Nr., PLZ Berlin]"),
+  email: env("LEGAL_EMAIL", "[kontakt@example.com]"),
+};
+
+type Section = { h: string; p: string[] };
+
+export const privacy: Record<Locale, Section[]> = {
+  de: [
+    {
+      h: "Verantwortlicher",
+      p: [
+        `${OWNER.name}, ${OWNER.address}, ${OWNER.email}. Private, nicht-kommerzielle Test-App.`,
+      ],
+    },
+    {
+      h: "Was immer verarbeitet wird (Art. 6 Abs. 1 lit. b/f DSGVO)",
+      p: [
+        "Fotos von Schildern: werden zur Auswertung an Google Gemini (Google Ireland / Google LLC, bezahlter API-Tarif, keine Nutzung zum Training durch Google) gesendet und von uns nicht gespeichert – außer du willigst in „KI-Training“ ein.",
+        "Ergebnis der Auswertung (Text der Schilder, Regeln) wird mit einer anonymen Nutzer-ID gespeichert, damit du es erneut öffnen kannst.",
+        "Anonyme Nutzer-ID (Supabase, Server in Frankfurt): technisch notwendig für Ergebnisse und Tageslimits. Keine E-Mail, kein Name.",
+        "Missbrauchsschutz: täglich wechselnder, gesalzener Hash aus IP-Adresse und Browserkennung. Die IP-Adresse selbst wird nicht gespeichert.",
+        "Standort: nur wenn du „Ich parke hier“ wählst, um deinen Parkplatz zu speichern bzw. zu teilen.",
+      ],
+    },
+    {
+      h: "Was nur mit Einwilligung verarbeitet wird (Art. 6 Abs. 1 lit. a DSGVO, § 25 TDDDG)",
+      p: [
+        "Nutzungsereignisse mit deiner anonymen ID (z. B. Scan gestartet, Ergebnis, Feedback) – zur Verbesserung der App.",
+        "Genaue Standorte von Scans/Parkplätzen – um Straßendaten (z. B. wann welche Straßen nutzbar sind) aufzubauen.",
+        "Fotos & Ergebnisse für KI-Training – zur Bewertung und zum Training der in dieser App genutzten KI-Modelle.",
+        "Du kannst Einwilligungen jederzeit in den Einstellungen widerrufen.",
+      ],
+    },
+    {
+      h: "Speicherdauer",
+      p: [
+        "Rohereignisse 13 Monate, danach nur anonyme Summen. Parkplätze 30 Tage nach Ende. Inaktive anonyme Konten nach 13 Monaten.",
+      ],
+    },
+    {
+      h: "Empfänger / Auftragsverarbeiter",
+      p: [
+        "Vercel (Hosting, Region Frankfurt), Supabase (Datenbank, Frankfurt), Google (Gemini-KI). Kartenausschnitte werden von OpenStreetMap geladen.",
+      ],
+    },
+    {
+      h: "Deine Rechte",
+      p: [
+        "Auskunft, Export (Einstellungen → Export), Löschung (Einstellungen → Meine Daten löschen), Berichtigung, Widerspruch, Beschwerde bei einer Aufsichtsbehörde (z. B. Berliner Beauftragte für Datenschutz und Informationsfreiheit).",
+      ],
+    },
+    {
+      h: "KI-Hinweis",
+      p: [
+        "Schild-Auswertungen werden von einer KI erstellt und können Fehler enthalten. Maßgeblich ist das Schild vor Ort.",
+      ],
+    },
+  ],
+  en: [
+    {
+      h: "Controller",
+      p: [
+        `${OWNER.name}, ${OWNER.address}, ${OWNER.email}. Private, non-commercial test app.`,
+      ],
+    },
+    {
+      h: "Always processed (Art. 6(1)(b)/(f) GDPR)",
+      p: [
+        "Sign photos: sent to Google Gemini (Google Ireland / Google LLC, paid API tier, not used by Google for training) to read them, and not stored by us – unless you consent to “AI training”.",
+        "The reading result (sign text, rules) is stored with an anonymous user ID so you can reopen it.",
+        "Anonymous user ID (Supabase, servers in Frankfurt): technically necessary for results and daily limits. No email, no name.",
+        "Abuse protection: a daily-rotating, salted hash of IP address and browser string. The IP address itself is not stored.",
+        "Location: only when you choose “I'll park here”, to save/share your spot.",
+      ],
+    },
+    {
+      h: "Only with your consent (Art. 6(1)(a) GDPR, § 25 TDDDG)",
+      p: [
+        "Usage events linked to your anonymous ID (e.g. scan started, result, feedback) – to improve the app.",
+        "Precise scan/parking locations – to build street data (e.g. which streets are usable when).",
+        "Photos & results for AI training – to evaluate and train the AI models used in this app.",
+        "You can withdraw consent any time in Settings.",
+      ],
+    },
+    {
+      h: "Retention",
+      p: [
+        "Raw events 13 months, then only anonymous totals. Spots 30 days after ending. Inactive anonymous accounts after 13 months.",
+      ],
+    },
+    {
+      h: "Recipients / processors",
+      p: [
+        "Vercel (hosting, Frankfurt region), Supabase (database, Frankfurt), Google (Gemini AI). Map tiles are loaded from OpenStreetMap.",
+      ],
+    },
+    {
+      h: "Your rights",
+      p: [
+        "Access, export (Settings → Export), erasure (Settings → Delete my data), rectification, objection, complaint to a supervisory authority (e.g. Berlin Commissioner for Data Protection).",
+      ],
+    },
+    {
+      h: "AI notice",
+      p: [
+        "Sign readings are generated by AI and may contain mistakes. The sign on site always applies.",
+      ],
+    },
+  ],
+};
+
+export const imprint: Record<Locale, Section[]> = {
+  de: [
+    { h: "Angaben gemäß § 5 DDG", p: [OWNER.name, OWNER.address] },
+    { h: "Kontakt", p: [OWNER.email] },
+    {
+      h: "Hinweis",
+      p: [
+        "Private, nicht-kommerzielle Test-App. Keine Gewähr für die Richtigkeit der Auswertungen.",
+      ],
+    },
+  ],
+  en: [
+    { h: "Information according to § 5 DDG", p: [OWNER.name, OWNER.address] },
+    { h: "Contact", p: [OWNER.email] },
+    {
+      h: "Note",
+      p: [
+        "Private, non-commercial test app. No guarantee for the accuracy of readings.",
+      ],
+    },
+  ],
+};
