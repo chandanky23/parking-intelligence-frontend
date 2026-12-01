@@ -8,6 +8,11 @@ describe("map events", () => {
     expect(EVENT_SCHEMAS.map_search.safeParse({ outcome: "picked", count: 5 }).success).toBe(true);
     expect(EVENT_SCHEMAS.park_here.safeParse({ status: "allowed", hasLimit: false, source: "map" }).success).toBe(true);
   });
+  it("accepts the pay explainer event and rejects unknown sources", () => {
+    expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "map" }).success).toBe(true);
+    expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "result" }).success).toBe(true);
+    expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "other" }).success).toBe(false);
+  });
   it("reject out-of-range values and drop anything extra (no search text or coordinates can slip in)", () => {
     expect(EVENT_SCHEMAS.map_time_changed.safeParse({ option: 9 }).success).toBe(false);
     expect(EVENT_SCHEMAS.map_search.safeParse({ outcome: "typed", count: 1 }).success).toBe(false);

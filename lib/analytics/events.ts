@@ -32,6 +32,7 @@ export const EVENT_SCHEMAS = {
   map_time_changed: z.object({ option: z.number().int().min(0).max(4) }),
   map_search: z.object({ outcome: z.enum(["picked", "none", "error"]), count: z.number().int().min(0).max(10) }),
   map_legend_opened: z.object({}),
+  pay_explainer_opened: z.object({ source: z.enum(["map", "result"]) }),
   map_error: z.object({ kind: z.enum(["style", "data"]) }),
   spot_shared: z.object({ channel: z.enum(["google_maps", "whatsapp", "native", "copy"]) }),
   profile_updated: z.object({ fields: z.array(z.enum(["residentZone", "ev", "disabledBadge", "vehicle"])) }),

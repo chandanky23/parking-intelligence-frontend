@@ -256,3 +256,10 @@ button.pill[aria-pressed="true"], label.pill[data-on="true"] { background: var(-
 .tl-bar i:first-child:nth-last-child(2) { border-radius: 5px; }
 .tl-now { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; box-shadow: 0 0 0 1px #fff; }
 .tl-ticks { display: flex; justify-content: space-between; font-size: 11px; line-height: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* "How do I pay?" disclosure */
+.pay { margin-top: 4px; }
+.pay summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); min-height: 28px; display: flex; align-items: center; }
+.pay summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.pay ol { margin: 4px 0 0; padding-left: 20px; color: var(--muted); }
+.pay .pay-src { margin: 4px 0 0; font-size: 12px; }

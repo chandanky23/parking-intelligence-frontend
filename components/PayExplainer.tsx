@@ -1,0 +1,19 @@
+"use client";
+import type { Locale } from "@/lib/i18n/config";
+import { PAY } from "@/lib/content/pay";
+import { track } from "@/lib/client/track";
+
+/** Collapsed "How do I pay?" disclosure. `machine` is the existing "Ticket machine N m away" text, when known. */
+export function PayExplainer({ lang, source, machine }: { lang: Locale; source: "map" | "result"; machine?: string | null }) {
+  const c = PAY[lang];
+  return (
+    <details className="pay" onToggle={(e) => { if (e.currentTarget.open) track("pay_explainer_opened", { source }); }}>
+      <summary>{c.title}</summary>
+      <ol className="small">
+        {c.steps.map((s) => <li key={s}>{s}</li>)}
+        {machine && <li>{machine}</li>}
+      </ol>
+      <p className="small pay-src">{c.source}</p>
+    </details>
+  );
+}

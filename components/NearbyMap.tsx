@@ -19,6 +19,7 @@ import type { Place } from "@/lib/server/geocode";
 import { describeVerdict, requirementLabel } from "./VerdictCard";
 import { ParkSheet } from "./ParkSheet";
 import { Icon } from "./Icon";
+import { PayExplainer } from "./PayExplainer";
 
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 const BERLIN: [number, number] = [13.405, 52.52];
@@ -450,6 +451,9 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                             </div>
                             {details.length > 0 && <div className="small" style={{ color: "var(--muted)" }}>{details.join(" · ")}</div>}
                           </>
+                        )}
+                        {c === "paid" && a.verdict?.requirements.some((r) => r.type === "ticket") && (
+                          <PayExplainer lang={lang} source="map" machine={panel.machine && panel.machine.distM < 300 ? fmt(t.machine, { m: Math.round(panel.machine.distM) }) : null} />
                         )}
                         {notes.map((n) => <div key={n} className="small" style={{ color: "var(--muted)" }}>{n}</div>)}
                         {(() => {
