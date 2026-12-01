@@ -16,6 +16,13 @@ const de = {
     aiNote: "Schild-Auswertung durch KI · Schild vor Ort immer prüfen",
     beta: "Beta",
   },
+  splash: {
+    lead: "Schild fotografieren, klare Antwort bekommen: Darf ich hier parken, und bis wann?",
+    pointScan: "Schild scannen",
+    pointMap: "Parkkarte in der Nähe ansehen",
+    pointPark: "Parkplatz speichern und erinnert werden",
+    skip: "Weiter",
+  },
   home: {
     eyebrow: "Parkassistent",
     title1: "Darf ich",

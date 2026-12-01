@@ -18,6 +18,13 @@ const en: Dict = {
     aiNote: "Sign reading by AI · always check the sign on site",
     beta: "Beta",
   },
+  splash: {
+    lead: "Photograph a parking sign and get a plain answer: can I park here, and until when?",
+    pointScan: "Scan a sign",
+    pointMap: "See the parking map nearby",
+    pointPark: "Save your spot and get a reminder",
+    skip: "Skip",
+  },
   home: {
     eyebrow: "Parking assistant",
     title1: "Can I",

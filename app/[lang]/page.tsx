@@ -4,6 +4,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { Icon } from "@/components/Icon";
 import { LangSwitch } from "@/components/Chrome";
 import { ScanActions } from "@/components/ScanActions";
+import { Splash } from "@/components/Splash";
 import { ActiveSpot } from "@/components/ActiveSpot";
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
@@ -13,6 +14,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
 
   return (
     <main className="app">
+      <Splash t={t.splash} appName={t.common.appName} />
       <header className="topbar">
         <span className="wordmark">
           <span className="mark">P</span>
