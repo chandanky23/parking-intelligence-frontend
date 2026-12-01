@@ -24,6 +24,7 @@ const places: [string, number, number][] = [
 const times: [string, Date][] = [["Tue 12:00", berlinToDate("2026-12-01", "12:00")], ["Tue 23:00", berlinToDate("2026-12-01", "23:00")], ["Sun 12:00", berlinToDate("2026-12-06", "12:00")]];
 const label = (a: ReturnType<typeof answerSides>[number]) => {
   const v = a.verdict;
+  if (a.noSpaceMapped) return "no street parking mapped";
   if (!v) return "see separately mapped bays";
   const s = v.status === "allowed" ? (a.assumedFree ? "free (no rule mapped)" : "FREE now") : v.status === "allowed_conditions" ? "PAID now" : v.status === "residents_only" ? "residents only" : v.status === "not_allowed" ? "NO parking" : "unclear";
   return s + (v.canParkNow && v.nextChange ? ` → changes ${v.nextChange.at.slice(11, 16)}Z` : "");

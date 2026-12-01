@@ -6,7 +6,8 @@ import { evaluate } from "@/lib/rules/evaluate";
 import type { DriverProfile, Regulation, Verdict } from "@/lib/rules/types";
 import { decodePolyline, distanceM } from "./geo";
 
-export interface SideRec { d: "l" | "r"; t: string; o?: string; z?: string; oz?: string; r: Regulation[]; u?: string[] }
+/** d side, t type, o orientation, z zone tag, oz official zone, r rules, u unreadable tags, eur official price(s) per hour, x OSM and official data disagree, s where the rules come from */
+export interface SideRec { d: "l" | "r"; t: string; o?: string; z?: string; oz?: string; r: Regulation[]; u?: string[]; eur?: number[]; x?: 1; s?: "official" | "bay" }
 export interface WayRec { id: string; n?: string; g: string; s: SideRec[] }
 export interface LotRec { id: string; k: string; t: string; n?: string; c?: number; h?: string; z?: string; g: string; r: Regulation[]; u?: string[] }
 export interface MachRec { id: string; p: [number, number]; pay?: string[] }
@@ -48,7 +49,7 @@ export function nearestWays(cells: CellData[], lat: number, lng: number, maxM = 
   return out.sort((a, b) => a.distM - b.distM);
 }
 
-const PARKABLE = new Set(["lane", "street_side", "on_kerb", "half_on_kerb", "marked", "unknown"]);
+const PARKABLE = new Set(["lane", "street_side", "on_kerb", "half_on_kerb", "bay", "marked", "unknown"]);
 
 export interface SideAnswer {
   side: "l" | "r";
@@ -59,16 +60,22 @@ export interface SideAnswer {
   zone?: string;
   uncertain: boolean;
   orientation?: string;
+  /** parking:…=no: no parking space is mapped on this side. It is not a legal ban; the scanner gives the legal answer. */
+  noSpaceMapped?: boolean;
+  eur?: number[];
+  /** OpenStreetMap and the official zone data disagree: tell the driver to check the sign */
+  conflict?: boolean;
 }
 
 /** What applies on each side of a street at a given time, for a driver profile. */
 export function answerSides(way: WayRec, now: Date, profile: DriverProfile = {}): SideAnswer[] {
   return way.s.map((s) => {
+    if (s.t === "none") return { side: s.d, type: s.t, verdict: null, assumedFree: false, zone: s.z ?? s.oz, uncertain: false, orientation: s.o, noSpaceMapped: true };
     if (s.t === "separate") return { side: s.d, type: s.t, verdict: null, assumedFree: false, zone: s.z ?? s.oz, uncertain: false, orientation: s.o };
     const assumedFree = PARKABLE.has(s.t) && s.r.length === 0;
     const regs: Regulation[] = assumedFree ? [{ kind: "parking_allowed" }] : s.r;
     const verdict = evaluate({ kind: "parking_sign", regulations: regs, confidence: "high" }, now, profile);
-    return { side: s.d, type: s.t, verdict, assumedFree, zone: s.z ?? s.oz, uncertain: !!s.u?.length, orientation: s.o };
+    return { side: s.d, type: s.t, verdict, assumedFree, zone: s.z ?? s.oz, uncertain: !!s.u?.length || !!s.x, orientation: s.o, eur: s.eur, conflict: !!s.x };
   });
 }
 

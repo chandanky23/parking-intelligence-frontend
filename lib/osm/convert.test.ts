@@ -37,13 +37,14 @@ describe("convertWay with real Kreuzberg tags", () => {
   it("side-specific tags override 'both'", () => {
     const w = convertWay({ "parking:both": "lane", "parking:right": "no" });
     expect(w.sides.find((s) => s.side === "left")!.type).toBe("lane");
-    expect(w.sides.find((s) => s.side === "right")!.type).toBe("no");
+    expect(w.sides.find((s) => s.side === "right")!.type).toBe("none");
   });
 });
 
 describe("convertWay edge cases", () => {
   it("no parking on a side", () => {
-    expect(convertWay({ "parking:left": "no" }).sides[0].regs).toEqual([{ kind: "no_parking" }]);
+    expect(convertWay({ "parking:left": "no" }).sides[0]).toMatchObject({ type: "none", regs: [] }); // no space mapped, not a ban
+    expect(convertWay({ "parking:left": "no_parking" }).sides[0]).toMatchObject({ type: "no", regs: [{ kind: "no_parking" }] });
     expect(convertWay({ "parking:left": "no_stopping" }).sides[0].regs).toEqual([{ kind: "no_stopping" }]);
   });
   it("paid only at stated times (fee=no + conditional yes) and holiday handling", () => {

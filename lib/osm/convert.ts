@@ -6,12 +6,15 @@
 import type { Regulation, TimeWindow } from "@/lib/rules/types";
 import { complement, DAY_LIST, parseConditional, parseHours, toWindows, type Schedule } from "./hours";
 
-export type SideType = "lane" | "street_side" | "on_kerb" | "half_on_kerb" | "separate" | "no" | "marked" | "unknown";
+export type SideType = "lane" | "street_side" | "on_kerb" | "half_on_kerb" | "separate" | "no" | "none" | "bay" | "marked" | "unknown";
+/** "no" = a mapped ban (no parking / no stopping); "none" = parking:…=no, i.e. no parking space is mapped (not necessarily a legal ban); "bay" = resolved from a separately mapped bay area. */
 export interface SideInfo {
   side: "left" | "right";
   type: SideType;
   orientation?: string;
   zone?: string;
+  /** the raw fee tag ("yes"/"no") when present: lets the build tell "free" from "unknown" */
+  fee?: string;
   regs: Regulation[];
   /** raw tag text we could not interpret */
   unsure: string[];
@@ -44,14 +47,14 @@ export function parseMaxstay(v: string): number | null {
   return Math.round(n * (unit.startsWith("h") ? 60 : unit.startsWith("d") ? 1440 : 1));
 }
 
-function rulesFrom(get: Get, type: SideType): { regs: Regulation[]; zone?: string; orientation?: string; unsure: string[] } {
+export function rulesFrom(get: Get, type: SideType): { regs: Regulation[]; zone?: string; orientation?: string; fee?: string; unsure: string[] } {
   const unsure: string[] = [];
   const regs: Regulation[] = [];
   const zone = get("zone")?.trim() || undefined;
   const orientation = get("orientation");
 
   if (type === "no") return { regs: [{ kind: "no_parking" }], zone, orientation, unsure };
-  if (type === "separate") return { regs: [], zone, orientation, unsure };
+  if (type === "separate" || type === "none") return { regs: [], zone, orientation, unsure };
 
   // ── restrictions (no parking / no stopping / loading only …)
   const restr = get("restriction");
@@ -127,12 +130,12 @@ function rulesFrom(get: Get, type: SideType): { regs: Regulation[]; zone?: strin
   } else if (access && access !== "yes" && access !== "public") unsure.push(`access=${access}`);
   if (get("access:conditional")) unsure.push(`access:conditional=${get("access:conditional")}`);
 
-  return { regs, zone, orientation, unsure };
+  return { regs, zone, orientation, fee: fee || undefined, unsure };
 }
 
 const TYPES: Record<string, SideType> = {
   lane: "lane", street_side: "street_side", on_kerb: "on_kerb", half_on_kerb: "half_on_kerb",
-  separate: "separate", no: "no", marked: "marked", yes: "marked",
+  separate: "separate", no: "none", marked: "marked", yes: "marked",
 };
 
 /** Tags of a street (way) → what applies on its left and right side. */
@@ -153,7 +156,7 @@ export function convertWay(tags: Record<string, string>): WayInfo {
     const r = rulesFrom(get, type);
     // a main value of no_stopping/no_parking is itself a restriction
     if (v === "no_stopping") r.regs = [{ kind: "no_stopping" }];
-    out.sides.push({ side, type, orientation: r.orientation, zone: r.zone, regs: r.regs, unsure: r.unsure });
+    out.sides.push({ side, type, orientation: r.orientation, zone: r.zone, fee: r.fee, regs: r.regs, unsure: r.unsure });
   }
   return out;
 }
@@ -166,6 +169,7 @@ export interface LotInfo {
   capacity?: number;
   hours?: string;
   zone?: string;
+  fee?: string;
   regs: Regulation[];
   unsure: string[];
 }
@@ -184,6 +188,7 @@ export function convertLot(tags: Record<string, string>): LotInfo {
     capacity: Number.isFinite(cap) && cap > 0 ? cap : undefined,
     hours: tags.opening_hours,
     zone: r.zone,
+    fee: r.fee,
     regs: r.regs,
     unsure: r.unsure,
   };

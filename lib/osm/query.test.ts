@@ -42,6 +42,19 @@ describe("nearestWays / answerSides", () => {
     expect(a.assumedFree).toBe(true);
     expect(a.verdict!.status).toBe("allowed");
   });
+  it("says \"no space mapped\" instead of claiming a ban, and flags source conflicts", () => {
+    const [none] = answerSides({ id: "w3", g: way.g, s: [{ d: "l", t: "none", r: [] }] }, at("2026-12-01", "12:00"));
+    expect(none.noSpaceMapped).toBe(true);
+    expect(none.verdict).toBeNull();
+    const [c] = answerSides({ id: "w4", g: way.g, s: [{ d: "l", t: "lane", x: 1, eur: [3], r: way.s[0].r }] }, at("2026-12-01", "12:00"));
+    expect(c.conflict).toBe(true);
+    expect(c.uncertain).toBe(true);
+    expect(c.eur).toEqual([3]);
+  });
+  it("treats a bay resolved from a separate area like a normal parking side", () => {
+    const [b] = answerSides({ id: "w5", g: way.g, s: [{ d: "r", t: "bay", s: "bay", r: [] }] }, at("2026-12-01", "12:00"));
+    expect(b.assumedFree).toBe(true);
+  });
   it("finds the nearest ticket machines", () => {
     const m = nearestMachines([cell], 52.5005, 13.4003, 1);
     expect(m[0].m.id).toBe("n1");
