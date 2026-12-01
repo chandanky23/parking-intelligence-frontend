@@ -11,43 +11,50 @@ import { ReminderPanel } from "./ReminderPanel";
 
 /** "I'll park here": locate → save spot on device → share via Google Maps / WhatsApp / native / copy. */
 export function ParkSheet({
-  lang, verdict, scanId, temporary, t: dict, onClose,
+  lang, verdict: verdictNow, scanId, temporary, t: dict, onClose, at,
 }: {
   lang: Locale;
   verdict: Verdict;
+  /** Known position (e.g. a street picked on the map). Without it the device location is used. */
+  at?: { lat: number; lng: number };
   scanId?: string;
   temporary: boolean;
   t: Pick<Dict, "park" | "remind" | "verdict" | "install">;
   onClose: () => void;
 }) {
   const t = dict.park;
-  const [spot, setSpot] = useState<Spot | null>(null);
+  // snapshot: the verdict is recomputed every 30 s by the parent, the saved spot must not change while this sheet is open
+  const [verdict] = useState(verdictNow);
+  const make = (lat: number, lng: number): Spot => ({
+    id: crypto.randomUUID(), lat, lng, parkedAt: new Date().toISOString(), leaveBy: verdict.leaveBy, status: verdict.status, scanId,
+  });
+  const [fixed] = useState<Spot | null>(() => (at ? make(at.lat, at.lng) : null));
+  const [located, setLocated] = useState<Spot | null>(null);
+  const spot = fixed ?? located;
   const [denied, setDenied] = useState(false);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    if (fixed) {
+      spotStore.write(fixed);
+      track("park_here", { status: verdict.status, hasLimit: !!fixed.leaveBy });
+      return;
+    }
     let alive = true;
     getPosition()
       .then((pos) => {
         if (!alive) return;
-        const s: Spot = {
-          id: crypto.randomUUID(),
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          parkedAt: new Date().toISOString(),
-          leaveBy: verdict.leaveBy,
-          status: verdict.status,
-          scanId,
-        };
+        const s = make(pos.coords.latitude, pos.coords.longitude);
         spotStore.write(s);
-        setSpot(s);
+        setLocated(s);
         track("park_here", { status: verdict.status, hasLimit: !!verdict.leaveBy });
       })
       .catch(() => alive && setDenied(true));
     return () => {
       alive = false;
     };
-  }, [verdict, scanId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per opened sheet
+  }, []);
 
   const shareUrl = spot
     ? `${location.origin}/${lang}/spot?${new URLSearchParams({

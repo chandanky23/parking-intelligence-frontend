@@ -20,9 +20,6 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <span className="city">{t.common.city}</span>
         </span>
         <nav className="row">
-          <Link href={`/${lang}/about`} className="btn btn--icon" aria-label={t.common.about}>
-            <Icon.Question size={16} />
-          </Link>
           <Link href={`/${lang}/settings`} className="btn btn--icon" aria-label={t.common.settings}>
             <Icon.Settings size={16} />
           </Link>
@@ -30,7 +27,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         </nav>
       </header>
 
-      <section className="stack" style={{ gap: 16, padding: "36px 0 24px" }}>
+      <section className="stack" style={{ gap: 12, padding: "24px 0 22px" }}>
         <div className="eyebrow">{t.home.eyebrow} · {t.common.beta}</div>
         <h1 className="h1">
           {t.home.title1}
@@ -40,48 +37,21 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
         <p className="lead" style={{ maxWidth: 340 }}>{t.home.lead}</p>
       </section>
 
-      <section aria-label={t.home.exampleLabel} className="row" style={{ gap: 14, alignItems: "stretch", marginBottom: 24 }}>
-        <div className="card" style={{ padding: 10, transform: "rotate(-3deg)", flex: "none" }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/demo/disc-2h.png" alt="" width={56} height={127} style={{ width: 56, height: "auto" }} />
-        </div>
-        <div className="verdict v-allowed_conditions grow" style={{ padding: 16, gap: 6, justifyContent: "center" }}>
-          <span className="eyebrow">{t.home.exampleLabel}</span>
-          <strong style={{ fontSize: 17 }}>{t.home.exampleTitle}</strong>
-          <span className="small" style={{ color: "inherit" }}>{t.home.exampleSub}</span>
-        </div>
-      </section>
-
-      <div className="stack mt-auto" style={{ gap: 12 }}>
+      <div className="stack" style={{ gap: 12 }}>
         <ActiveSpot lang={l} title={t.home.mySpots} until={t.home.spotUntil} />
-        <ScanActions lang={lang} scan={t.home.scan} upload={t.home.upload} />
-        <Link href={`/${lang}/nearby`} className="card row" style={{ textDecoration: "none", gap: 12, padding: 14 }}>
-          <span className="btn btn--icon" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
-            <Icon.Map size={18} />
-          </span>
-          <span className="grow">
-            <span className="h3">{t.home.nearbyTitle}</span>
-            <br />
-            <span className="small">{t.home.nearbySub}</span>
-          </span>
-          <span style={{ transform: "rotate(180deg)", display: "inline-flex" }}><Icon.Back size={16} /></span>
-        </Link>
-        <Link href={`/${lang}/signs`} className="card row" style={{ textDecoration: "none", gap: 12, padding: 14 }}>
-          <span className="btn btn--icon" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>
-            <Icon.Book size={18} />
-          </span>
-          <span className="grow">
-            <span className="h3">{t.signs.linkTitle}</span>
-            <br />
-            <span className="small">{t.signs.linkSub}</span>
-          </span>
-          <span style={{ transform: "rotate(180deg)", display: "inline-flex" }}><Icon.Back size={16} /></span>
-        </Link>
+        <ScanActions
+          lang={lang}
+          scan={{ title: t.home.scan, sub: t.home.scanSub }}
+          map={{ title: t.home.nearbyTitle, sub: t.home.nearbySub }}
+          upload={t.home.upload}
+          guide={t.signs.linkTitle}
+        />
       </div>
 
-      <footer className="row small" style={{ justifyContent: "space-between", marginTop: 16, flexWrap: "wrap" }}>
+      <footer className="row small mt-auto" style={{ justifyContent: "space-between", paddingTop: 24, flexWrap: "wrap" }}>
         <span className="mono" style={{ fontSize: 11 }}>{t.common.aiNote}</span>
         <span className="row" style={{ gap: 12 }}>
+          <Link href={`/${lang}/about`}>{t.common.about}</Link>
           <Link href={`/${lang}/privacy`}>{t.common.privacy}</Link>
           <Link href={`/${lang}/imprint`}>{t.common.imprint}</Link>
         </span>

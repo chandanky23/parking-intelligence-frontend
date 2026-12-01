@@ -6,13 +6,15 @@ import type { GeoJSONSource, LayerSpecification, Map as MLMap, Marker } from "ma
 import type { Dict } from "@/lib/i18n/de";
 import { fmt, smartTime, type Locale } from "@/lib/i18n/config";
 import { berlinToDate, localParts } from "@/lib/rules/time";
-import { profileStore } from "@/lib/client/store";
+import { profileStore, spotStore } from "@/lib/client/store";
 import { directionsUrl, getPosition } from "@/lib/client/geo";
 import { cellsAround, cellsForView, loadCell } from "@/lib/osm/cells";
 import { distanceM } from "@/lib/osm/geo";
 import { answerSides, nearestMachines, nearestWays, type CellData } from "@/lib/osm/query";
 import { CLASS_COLOR, classify, lotFeatures, machineFeatures, streetFeatures, type ParkClass } from "@/lib/osm/style";
+import type { Verdict } from "@/lib/rules/types";
 import { describeVerdict, requirementLabel } from "./VerdictCard";
+import { ParkSheet } from "./ParkSheet";
 import { Icon } from "./Icon";
 
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
@@ -51,7 +53,7 @@ const eurText = (eur: number[] | undefined, lang: Locale) => {
   return lo === hi ? f(lo) : `${f(lo)}–${f(hi)}`;
 };
 
-interface Props { lang: Locale; t: Dict["nearby"]; tv: Pick<Dict, "verdict" | "req">; back: string }
+interface Props { lang: Locale; t: Dict["nearby"]; tv: Pick<Dict, "verdict" | "req" | "park" | "remind" | "install">; back: string }
 
 export function NearbyMap({ lang, t, tv, back }: Props) {
   const box = useRef<HTMLDivElement>(null);
@@ -73,7 +75,10 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const [selected, setSelected] = useState<{ lat: number; lng: number } | null>(null);
   const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
   const [locDenied, setLocDenied] = useState(false);
-  const [legendOpen, setLegendOpen] = useState(true);
+  const [legendOpen, setLegendOpen] = useState(false);
+  const [parkFor, setParkFor] = useState<{ verdict: Verdict; lat: number; lng: number } | null>(null);
+  const spot = spotStore.use();
+  const carRef = useRef<Marker | null>(null);
 
   useEffect(() => {
     const first = setTimeout(() => setNow(new Date()), 0);
@@ -203,6 +208,18 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     (m.getSource("you") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: you ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [you.lng, you.lat] } }] : [] } as never);
   }, [ready, you]);
 
+  // the saved car
+  useEffect(() => {
+    const m = mapRef.current, ml = mlRef.current;
+    if (!m || !ml || !ready) return;
+    if (!spot) { carRef.current?.remove(); carRef.current = null; return; }
+    if (carRef.current) { carRef.current.setLngLat([spot.lng, spot.lat]); return; }
+    const el = document.createElement("div");
+    el.className = "car-pin";
+    el.textContent = "🚗";
+    carRef.current = new ml.Marker({ element: el }).setLngLat([spot.lng, spot.lat]).addTo(m);
+  }, [ready, spot]);
+
   // ── the answer for the tapped place
   const panel = useMemo(() => {
     if (!selected || !at) return null;
@@ -219,10 +236,19 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       streets: picked.map((n) => ({
         name: n.way.n, dist: n.distM, side: n.side,
         sides: answerSides(n.way, at, profile).sort((a, b) => (a.side === n.side ? -1 : b.side === n.side ? 1 : 0)),
+        // what applies right now: that is what you save when you park
+        nowSides: Object.fromEntries(answerSides(n.way, now ?? at, profile).map((a) => [a.side, a.verdict])) as Record<string, Verdict | null>,
       })),
       machine, garages,
     };
-  }, [selected, cells, at, profile, lots]);
+  }, [selected, cells, at, now, profile, lots]);
+
+  /** Save the spot where you tapped, or at your exact position if you are standing right there. */
+  const startPark = (verdict: Verdict) => {
+    if (!selected) return;
+    const here = you && distanceM(you.lat, you.lng, selected.lat, selected.lng) < 80 ? you : selected;
+    setParkFor({ verdict, lat: here.lat, lng: here.lng });
+  };
 
   const T = tv.verdict;
   const swatch = (c: ParkClass) => (
@@ -240,6 +266,11 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
           <button className="btn btn--icon map-btn" onClick={() => void locate()} aria-label={t.locate} disabled={!ready}><Icon.Pin size={18} /></button>
         </div>
         <div className="map-chips" role="group" aria-label={t.when[0]}>
+          {spot && (
+            <button className="pill pill--car" onClick={() => mapRef.current?.flyTo({ center: [spot.lng, spot.lat], zoom: Math.max(mapRef.current.getZoom(), 17) })}>
+              🚗 {t.myCar}
+            </button>
+          )}
           {t.when.map((label, i) => (
             <button key={label} className="pill" aria-pressed={whenIdx === i} onClick={() => setWhenIdx(i)}>{label}</button>
           ))}
@@ -284,7 +315,16 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                 {s.sides.map((a) => {
                   const c = classify(a);
                   const d = a.verdict ? describeVerdict(a.verdict, "parking_sign", lang, at, T) : null;
+                  const nv = s.nowSides[a.side];
+                  const parkable = nv && (nv.status === "allowed" || nv.status === "allowed_conditions") ? nv : null;
                   const price = c === "paid" ? eurText(a.eur, lang) : null;
+                  const details = a.verdict
+                    ? [
+                        ...a.verdict.requirements.map((r) => requirementLabel(r, tv.req, lang)),
+                        ...(price ? [fmt(t.price, { eur: price })] : []),
+                        ...(a.verdict.nextChange ? [fmt(T.changesAt, { time: smartTime(lang, a.verdict.nextChange.at, at) })] : []),
+                      ]
+                    : [];
                   const notes = [
                     a.noSpaceMapped && t.noSpace,
                     !a.noSpaceMapped && !a.verdict && t.separate,
@@ -295,25 +335,26 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                     <div key={a.side} className="side-row" style={{ ["--c" as string]: CLASS_COLOR[c] }}>
                       {swatch(c)}
                       <div className="grow">
-                        <div className="small" style={{ fontWeight: 600 }}>
-                          {a.side === "l" ? t.left : t.right}{a.side === s.side ? ` · ${t.here}` : ""}
-                          {a.zone ? ` · ${fmt(t.zone, { zone: a.zone })}` : ""}
+                        <div className="side-head">
+                          <span className="small" style={{ fontWeight: 600 }}>
+                            {a.side === "l" ? t.left : t.right}{a.side === s.side ? ` · ${t.here}` : ""}
+                            {a.zone ? ` · ${fmt(t.zone, { zone: a.zone })}` : ""}
+                          </span>
+                          {parkable && (
+                            <button className="park-btn" onClick={() => startPark(parkable)}>
+                              <Icon.Pin size={14} /> {t.parkHere}
+                            </button>
+                          )}
                         </div>
                         {d && a.verdict && (
                           <>
-                            <div style={{ fontWeight: 600 }}>
+                            <div style={{ fontWeight: 650, fontSize: 16 }}>
                               {d.headline}
                               {d.sub && !(c === "paid" && !a.verdict.leaveBy) ? <span className="small" style={{ fontWeight: 400 }}> · {d.sub}</span> : null}
                             </div>
-                            {a.verdict.requirements.length > 0 && (
-                              <div className="small">{a.verdict.requirements.map((r) => requirementLabel(r, tv.req, lang)).join(" · ")}</div>
-                            )}
-                            {a.verdict.nextChange && (
-                              <div className="small">{fmt(T.changesAt, { time: smartTime(lang, a.verdict.nextChange.at, at) })}</div>
-                            )}
+                            {details.length > 0 && <div className="small" style={{ color: "var(--muted)" }}>{details.join(" · ")}</div>}
                           </>
                         )}
-                        {price && <div className="small">{fmt(t.price, { eur: price })}</div>}
                         {notes.map((n) => <div key={n} className="small" style={{ color: "var(--muted)" }}>{n}</div>)}
                       </div>
                     </div>
@@ -328,7 +369,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
             {panel.garages.length > 0 && (
               <div className="stack" style={{ gap: 4 }}>
                 <span className="eyebrow">{t.garages}</span>
-                {panel.garages.map((g) => (
+                {panel.garages.slice(0, 2).map((g) => (
                   <div key={String(g.p.id)} className="small row" style={{ gap: 8 }}>
                     <span className="swatch swatch--dot" style={{ ["--c" as string]: "#1d4ed8" }} aria-hidden />
                     <span className="grow">{String(g.p.n) || (g.p.k === "garage" ? t.garage : t.carPark)}{Number(g.p.cap) ? ` · ${fmt(t.spaces, { n: Number(g.p.cap) })}` : ""}</span>
@@ -345,6 +386,17 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         )}
         <p className="small" style={{ color: "var(--muted)", margin: "10px 0 0" }}>{t.credit}</p>
       </div>
+
+      {parkFor && (
+        <ParkSheet
+          lang={lang}
+          verdict={parkFor.verdict}
+          at={{ lat: parkFor.lat, lng: parkFor.lng }}
+          temporary={false}
+          t={{ park: tv.park, remind: tv.remind, verdict: tv.verdict, install: tv.install }}
+          onClose={() => setParkFor(null)}
+        />
+      )}
     </div>
   );
 }

@@ -21,7 +21,10 @@ Status: **Phase 1 built & verified locally; Supabase (Frankfurt) live** · Last 
 - ⏳ CAPTCHA: code + script ready, needs the user's Cloudflare Turnstile keys (see README)
 - ✅ Nearby-parking data proof (Berlin): `npm run osm:build` turns OpenStreetMap + Berlin's official zone data (WFS, dl-de/zero) into 1,942 static geohash cell files (4.4 MB brotli for all of Berlin, ~17 KB per phone); tag→rules converter and `answerSides()` run on the device. 94,662 streets, 12,543 paid sides, 4,477 ticket machines; OSM zone numbers match the official zone in 99%, paid hours agree in ~90%. Gaps: 13,767 sides are mapped as separate bay areas (need bay→street association), `parking:*=no` means "no space mapped" (wording), official hours/prices should win over OSM on conflicts.
 - ✅ Parking map (`/[lang]/nearby`): MapLibre + OpenFreeMap (positron, neutral base so the parking colours stand out). One thick coloured line per street side with white casing: green free, amber paid/conditions, violet residents, red no parking/stopping, slate dashed unclear, light dotted nothing mapped, white dots = sources disagree (check the sign). Time chips (now, +1/2/4 h, tomorrow 9:00), tap any street for both sides with price, requirements and when it changes, ticket machine, garages, scan link. Cells are static files in `public/parking` (nightly rebuild planned); position never leaves the device.
-- ⏳ Next: nightly GitHub Action for the map data, ticket explainer, then Phase 2 nearby map (OSM)
+- ✅ Nightly map data refresh: `.github/workflows/refresh-parking-data.yml` (03:30 UTC + manual run) downloads Berlin, rebuilds the cells, refuses to publish if the result looks broken, and commits only when cells changed. No secrets, no database.
+- ✅ Park here from the map: each parkable street side has a button that saves the spot (reminder, calendar file, share) and shows 🚗 on the map; "My car" chip flies back to it.
+- ✅ Landing page simplified: Scan sign and Parking map as two big buttons with one line each, Upload photo and Sign guide as two smaller buttons, no example box.
+- ⏳ Next: address search on the map, map usage events, ticket explainer, then Phase 2 nearby map (OSM)
 - ⏳ Before public launch: Gemini paid tier, fill legal placeholders, deploy to Vercel (fra1), Turnstile CAPTCHA on anonymous sign-in
 
 ---

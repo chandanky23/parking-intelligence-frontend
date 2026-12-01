@@ -1,0 +1,51 @@
+# Rebuilds the Berlin parking map data every night from OpenStreetMap (Geofabrik) + Berlin's official zone data,
+# and commits it only when something changed. The commit triggers a normal Vercel deployment.
+# Needs no secrets. Run it by hand any time: Actions → "Refresh parking data" → Run workflow.
+name: Refresh parking data
+
+on:
+  schedule:
+    - cron: "30 3 * * *" # 03:30 UTC, after Geofabrik's nightly extract
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: parking-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install osmium
+        run: sudo apt-get update && sudo apt-get install -y osmium-tool
+      - run: npm ci
+      - name: Download, convert and build the cells
+        run: bash scripts/osm/fetch.sh
+      - name: Sanity check (never publish a broken build)
+        run: |
+          node -e '
+            const s = JSON.parse(require("fs").readFileSync("public/parking/stats.json", "utf8"));
+            console.log(s);
+            if (s.cells < 1500 || s.ways < 80000) { console.error("Too little data, refusing to publish"); process.exit(1); }
+          '
+      - name: Commit if the data changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A public/parking
+          if git diff --cached --quiet -- public/parking/cells public/parking/zones.json; then
+            echo "No data changes."
+            git reset -q
+            exit 0
+          fi
+          git commit -m "Refresh Berlin parking data ($(date -u +%F))"
+          git push

@@ -5,18 +5,38 @@ import { useRef } from "react";
 import { pending } from "@/lib/client/store";
 import { Icon } from "./Icon";
 
-/** Primary CTAs on Home. Upload hands the file to /scan in memory (no re-encoding round trip). */
-export function ScanActions({ lang, scan, upload }: { lang: string; scan: string; upload: string }) {
+interface Props {
+  lang: string;
+  scan: { title: string; sub: string };
+  map: { title: string; sub: string };
+  upload: string;
+  guide: string;
+}
+
+/** Everything you can do from Home, as real buttons: two big ones with a one-line explanation, two smaller ones. */
+export function ScanActions({ lang, scan, map, upload, guide }: Props) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="stack" style={{ gap: 10 }}>
-      <Link href={`/${lang}/scan`} className="btn btn--primary" prefetch>
-        <Icon.Camera size={22} /> {scan}
+    <div className="stack" style={{ gap: 12 }}>
+      <Link href={`/${lang}/scan`} className="action action--primary" prefetch>
+        <span className="action-ic"><Icon.Camera size={26} /></span>
+        <span className="grow"><b>{scan.title}</b><small>{scan.sub}</small></span>
+        <Icon.Chevron size={18} />
       </Link>
-      <button className="btn btn--ghost" onClick={() => input.current?.click()}>
-        <Icon.Upload size={18} /> {upload}
-      </button>
+      <Link href={`/${lang}/nearby`} className="action" prefetch>
+        <span className="action-ic action-ic--map"><Icon.Map size={26} /></span>
+        <span className="grow"><b>{map.title}</b><small>{map.sub}</small></span>
+        <Icon.Chevron size={18} />
+      </Link>
+      <div className="grid2">
+        <button className="mini-action" onClick={() => input.current?.click()}>
+          <Icon.Upload size={18} /> {upload}
+        </button>
+        <Link href={`/${lang}/signs`} className="mini-action">
+          <Icon.Book size={18} /> {guide}
+        </Link>
+      </div>
       <input
         ref={input}
         type="file"

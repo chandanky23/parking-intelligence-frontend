@@ -100,6 +100,11 @@ export const Icon = {
       <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12Z" />
     </svg>
   ),
+  Chevron: ({ size = 18 }: P) => (
+    <svg {...s(size)} {...stroke} strokeWidth={2}>
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  ),
   Map: ({ size = 18 }: P) => (
     <svg {...s(size)} {...stroke} strokeWidth={1.7}>
       <path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14" />

@@ -232,7 +232,7 @@ async function main() {
   const built = new Date().toISOString().slice(0, 10);
   const sizes: { raw: number; gz: number; br: number; name: string }[] = [];
   for (const [name, c] of cells) {
-    const json = JSON.stringify({ v: 1, cell: name, built, ways: c.ways, lots: c.lots, machines: c.machines });
+    const json = JSON.stringify({ v: 1, cell: name, ways: c.ways, lots: c.lots, machines: c.machines });
     fs.writeFileSync(path.join(OUT, "cells", `${name}.json`), json);
     const buf = Buffer.from(json);
     sizes.push({ name, raw: buf.length, gz: zlib.gzipSync(buf, { level: 9 }).length, br: zlib.brotliCompressSync(buf).length });
