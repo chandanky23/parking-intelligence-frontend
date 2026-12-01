@@ -16,7 +16,17 @@ export const STRONG_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash";
 /** Back-compat for health endpoint. */
 export const MODEL = FAST_MODEL;
 
+/** One request to Gemini, kept for the usage log (no image, no personal data). */
+export interface AiCall {
+  model: string;
+  stage: "fast" | "strong";
+  outcome: "ok" | "quota" | "timeout" | "error" | "bad_output";
+  ms: number;
+}
+
 export class ReadError extends Error {
+  /** Every Gemini call made before this failure, for logging. */
+  calls: AiCall[] = [];
   constructor(public code: "ai_unavailable" | "ai_busy" | "ai_bad_output", message: string) {
     super(message);
   }
@@ -24,11 +34,15 @@ export class ReadError extends Error {
 
 async function callModel(
   model: string,
+  stage: AiCall["stage"],
+  calls: AiCall[],
   base64: string,
   mimeType: string,
   locale: Locale,
   timeoutMs: number,
 ): Promise<SignReading> {
+  const t0 = Date.now();
+  const note = (outcome: AiCall["outcome"]) => calls.push({ model, stage, outcome, ms: Date.now() - t0 });
   let text: string | undefined;
   try {
     const res = await ai().models.generateContent({
@@ -53,17 +67,25 @@ async function callModel(
   } catch (err) {
     const message = err instanceof Error ? err.message.slice(0, 200) : "AI request failed";
     // Google's per-minute quota (free tier: 15 requests/min per model) → tell the user to retry shortly
-    throw new ReadError(/429|quota|RESOURCE_EXHAUSTED/i.test(message) ? "ai_busy" : "ai_unavailable", message);
+    const quota = /429|quota|RESOURCE_EXHAUSTED/i.test(message);
+    const timeout = !quota && (/abort|timeout|timed out/i.test(message) || (err as Error)?.name === "TimeoutError");
+    note(quota ? "quota" : timeout ? "timeout" : "error");
+    throw new ReadError(quota ? "ai_busy" : "ai_unavailable", message);
   }
 
   let json: unknown;
   try {
     json = JSON.parse(text ?? "");
   } catch {
+    note("bad_output");
     throw new ReadError("ai_bad_output", "AI returned invalid JSON");
   }
   const parsed = signReadingSchema.safeParse(json);
-  if (!parsed.success) throw new ReadError("ai_bad_output", parsed.error.issues[0]?.message ?? "schema mismatch");
+  if (!parsed.success) {
+    note("bad_output");
+    throw new ReadError("ai_bad_output", parsed.error.issues[0]?.message ?? "schema mismatch");
+  }
+  note("ok");
   return parsed.data;
 }
 
@@ -76,6 +98,7 @@ const needsSecondLook = (r: SignReading) =>
 export interface ReadResult {
   reading: SignReading;
   model: string;
+  calls: AiCall[];
 }
 
 /**
@@ -85,24 +108,27 @@ export interface ReadResult {
 export async function readSign(base64: string, mimeType: string, locale: Locale): Promise<ReadResult> {
   if (!process.env.GEMINI_API_KEY) throw new ReadError("ai_unavailable", "GEMINI_API_KEY missing");
 
+  const calls: AiCall[] = [];
   let first: SignReading | null = null;
   let firstError: ReadError | null = null;
   try {
-    first = await callModel(FAST_MODEL, base64, mimeType, locale, 12_000);
+    first = await callModel(FAST_MODEL, "fast", calls, base64, mimeType, locale, 12_000);
   } catch (err) {
     if (!(err instanceof ReadError)) throw err;
     firstError = err;
   }
 
-  if (first && !needsSecondLook(first)) return { reading: first, model: FAST_MODEL };
+  if (first && !needsSecondLook(first)) return { reading: first, model: FAST_MODEL, calls };
 
   // Escalate (or fall back). If the strong model is slow/overloaded, keep the fast result when we have one.
   try {
-    const strong = await callModel(STRONG_MODEL, base64, mimeType, locale, first ? 12_000 : 25_000);
-    return { reading: strong, model: STRONG_MODEL };
+    const strong = await callModel(STRONG_MODEL, "strong", calls, base64, mimeType, locale, first ? 12_000 : 25_000);
+    return { reading: strong, model: STRONG_MODEL, calls };
   } catch (err) {
     if (!(err instanceof ReadError)) throw err;
-    if (first) return { reading: first, model: FAST_MODEL };
-    throw firstError ?? err;
+    if (first) return { reading: first, model: FAST_MODEL, calls };
+    const final = firstError ?? err;
+    final.calls = calls;
+    throw final;
   }
 }

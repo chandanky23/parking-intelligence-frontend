@@ -26,7 +26,9 @@ Import the folder as a project (framework: Next.js), set env vars from `.env.exa
 
 ## Statistics (owner only)
 Supabase Dashboard → SQL editor: `select * from analytics.daily;` (also `analytics.verdict_mix`, `top_signs`, `scan_errors`,
-`consent_rates`, `devices`, `scan_quality`). Anonymous counts only; the schema is not exposed by the public API.
+`consent_rates`, `devices`, `scan_quality`).
+Gemini load and free-tier limit hits: `analytics.ai_daily` (peak calls in one minute, minutes that hit the limit), `analytics.ai_per_minute`, `analytics.quota_hits`.
+Every quota hit is also a `[gemini] QUOTA HIT` warning in the Vercel runtime logs. Anonymous counts only; the schema is not exposed by the public API.
 
 ## Accuracy test for the scanner
 ```bash

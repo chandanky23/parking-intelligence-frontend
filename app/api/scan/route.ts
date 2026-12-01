@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { readSign, ReadError } from "@/lib/ai/read-sign";
 import { evaluate } from "@/lib/rules/evaluate";
@@ -6,6 +7,7 @@ import { dailyVisitorHash } from "@/lib/server/identity";
 import { currentUserId, userClient } from "@/lib/supabase/server";
 import { apiError } from "@/lib/server/http";
 import { sanitizeReading } from "@/lib/signs/verified";
+import { logAiCalls } from "@/lib/server/ai-log";
 
 export const maxDuration = 45;
 
@@ -41,9 +43,11 @@ export async function POST(req: Request) {
     const read = await readSign(base64, mimeType, input.lang);
     reading = sanitizeReading(read.reading);
     model = read.model;
+    after(() => logAiCalls(read.calls));
   } catch (err) {
     if (err instanceof ReadError) {
       console.error("scan read failed", err.code, err.message);
+      after(() => logAiCalls(err.calls));
       return apiError(err.code, err.code === "ai_bad_output" ? 502 : 503);
     }
     throw err;
