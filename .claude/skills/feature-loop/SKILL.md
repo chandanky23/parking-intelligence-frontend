@@ -2,6 +2,8 @@
 name: feature-loop
 description: Build a feature with three cooperating agents - builder, tester, fixer - looping until the tester passes. Use when the user asks for an orchestrated build/test/fix loop or "agents that build, test and fix".
 ---
+Only use this loop for BIG features, and ask the user before starting it. Small changes are made directly with tsc/eslint/vitest.
+
 You are the ORCHESTRATOR. You do not write feature code yourself; you brief agents, pass reports between them, and commit.
 
 1. Write a spec with numbered acceptance criteria (observable behaviour, both languages, edge cases, performance, a11y). Save it under the scratchpad `loop/<feature>/spec.md`.

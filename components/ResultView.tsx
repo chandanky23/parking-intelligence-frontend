@@ -14,6 +14,7 @@ import { Icon } from "./Icon";
 import { VerdictCard } from "./VerdictCard";
 import { ParkSheet } from "./ParkSheet";
 import { PayExplainer } from "./PayExplainer";
+import { RentalNote } from "./RentalNote";
 
 type T = Pick<Dict, "verdict" | "req" | "result" | "park" | "remind" | "install" | "common">;
 
@@ -102,6 +103,7 @@ export function ResultView({ lang, t }: { lang: Locale; t: T }) {
       <VerdictCard v={verdict} kind={r.kind} lang={lang} now={now} t={t} />
 
       {r.kind === "parking_sign" && verdict.requirements.some((q) => q.type === "ticket") && <PayExplainer lang={lang} source="result" />}
+      {r.kind === "parking_sign" && (verdict.status === "not_allowed" || verdict.status === "residents_only") && <RentalNote lang={lang} kind="result" />}
 
       {showProfileHint && (
         <Link href={`/${lang}/settings`} className="card small row" style={{ textDecoration: "none", gap: 10 }}>

@@ -12,7 +12,9 @@ import { track } from "@/lib/client/track";
 import { cellsAhead, cellsAround, cellsForView, loadCell, pickEvictions } from "@/lib/osm/cells";
 import { StreetCells, WayLineCache, type StreetDiff } from "@/lib/osm/stream";
 import { distanceM, geohashCenter } from "@/lib/osm/geo";
-import { answerSides, nearestBays, nearestMachines, nearestWays, type CellData } from "@/lib/osm/query";
+import { answerSides, nearestBays, nearestMachines, nearestWays, tapHits, type CellData } from "@/lib/osm/query";
+import { explainSide } from "@/lib/osm/why";
+import { WHY } from "@/lib/content/why";
 import { isInformative, summarize, wayTimelines, type Segment } from "@/lib/osm/timeline";
 import { CLASS_COLOR, classify, bayFeatures, lotFeatures, machineFeatures, type Line, type ParkClass } from "@/lib/osm/style";
 import type { Verdict } from "@/lib/rules/types";
@@ -22,6 +24,7 @@ import { ParkSheet } from "./ParkSheet";
 import { BAY_ICON } from "@/lib/osm/bay-icons";
 import { Icon } from "./Icon";
 import { PayExplainer } from "./PayExplainer";
+import { RentalNote } from "./RentalNote";
 
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 const BERLIN: [number, number] = [13.405, 52.52];
@@ -116,6 +119,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const [now, setNow] = useState<Date | null>(null);
   const [whenIdx, setWhenIdx] = useState(0);
   const [detailsOpen, setDetailsOpen] = useState(true);
+  const openRef = useRef(true);
   const [selected, setSelected] = useState<{ lat: number; lng: number; r: number; src: "tap" | "search" | "locate" } | null>(null);
   const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
   const [locDenied, setLocDenied] = useState(false);
@@ -196,6 +200,11 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const place = useCallback(async (lat: number, lng: number, r = 40, src: "tap" | "search" | "locate" = "tap") => {
     const map = mapRef.current, ml = mlRef.current;
     if (!map || !ml) return;
+    if (!openRef.current) {
+      // the details card is closed: only a tap that selects a street (or bay) may bring it back; an empty tap changes nothing
+      await ensure(cellsAround(lat, lng));
+      if (!tapHits([...store.current.values()], lat, lng, r)) return;
+    }
     setSelected({ lat, lng, r, src });
     selRef.current = { lat, lng };
     setDetailsOpen(true);
@@ -448,6 +457,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   };
 
   // ── details card: close (button, swipe down on the header, Escape) and reopen
+  useEffect(() => { openRef.current = detailsOpen; }, [detailsOpen]);
   const showCard = !panel || detailsOpen;
   const closeCard = useCallback((via: "button" | "swipe" | "escape") => { setDetailsOpen(false); track("map_details_closed", { via }); }, []);
   const reopenCard = () => { setDetailsOpen(true); track("map_details_reopened", {}); };
@@ -600,11 +610,15 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                         ...(a.verdict.nextChange ? [fmt(T.changesAt, { time: smartTime(lang, a.verdict.nextChange.at, at) })] : []),
                       ]
                     : [];
+                  const wh = explainSide(a, at, lang, now ?? at);
+                  const W = WHY[lang];
+                  const hasRule = !a.noSpaceMapped && (!!a.verdict || !!a.weak);
+                  const rentalKind = a.weak ? null : c === "ban" || c === "residents" || c === "paid" ? c : null;
                   const notes = [
                     a.noSpaceMapped && t.noSpace,
-                    !a.noSpaceMapped && !a.verdict && t.separate,
+                    !a.noSpaceMapped && !a.verdict && !a.weak && t.separate,
                     a.assumedFree && t.assumed,
-                    a.conflict && t.conflict,
+                    a.conflict && (wh.conflict ?? t.conflict),
                   ].filter(Boolean) as string[];
                   return (
                     <div key={a.side} className="side-row" style={{ ["--c" as string]: CLASS_COLOR[c] }}>
@@ -627,13 +641,19 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                               {d.headline}
                               {d.sub && !(c === "paid" && !a.verdict.leaveBy) ? <span className="small" style={{ fontWeight: 400 }}> · {d.sub}</span> : null}
                             </div>
-                            {details.length > 0 && <div className="small" style={{ color: "var(--muted)" }}>{details.join(" · ")}</div>}
                           </>
                         )}
+                        {a.weak && (
+                          <div style={{ fontWeight: 650, fontSize: 16 }}>{T.unclear}<span className="small" style={{ fontWeight: 400 }}> · {T.unclearSub}</span></div>
+                        )}
+                        {wh.text && <div className="small why"><b>{W.why}:</b> {wh.text}</div>}
+                        {d && a.verdict && details.length > 0 && <div className="small" style={{ color: "var(--muted)" }}>{details.join(" · ")}</div>}
                         {c === "paid" && a.verdict?.requirements.some((r) => r.type === "ticket") && (
                           <PayExplainer lang={lang} source="map" machine={panel.machine && panel.machine.distM < 300 ? fmt(t.machine, { m: Math.round(panel.machine.distM) }) : null} />
                         )}
                         {notes.map((n) => <div key={n} className="small" style={{ color: "var(--muted)" }}>{n}</div>)}
+                        {hasRule && !wh.conflict && <div className="small why-src">{W.source}: {wh.source}</div>}
+                        {rentalKind && <RentalNote lang={lang} kind={rentalKind} />}
                         {(() => {
                           const segs: Segment[] | undefined = timelines[i]?.[a.side];
                           if (!segs || !isInformative(segs)) return null;

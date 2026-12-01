@@ -3,11 +3,15 @@
  * and the live rule evaluation uses the same engine as the scanner.
  */
 import { evaluate } from "@/lib/rules/evaluate";
-import type { DriverProfile, Regulation, Verdict } from "@/lib/rules/types";
+import type { DriverProfile, Regulation, TimeWindow, Verdict } from "@/lib/rules/types";
 import { decodePolyline, distanceM } from "./geo";
 
-/** d side, t type, o orientation, z zone tag, oz official zone, r rules, u unreadable tags, eur official price(s) per hour, x OSM and official data disagree, s where the rules come from */
-export interface SideRec { d: "l" | "r"; t: string; o?: string; z?: string; oz?: string; r: Regulation[]; u?: string[]; eur?: number[]; x?: 1; s?: "official" | "bay" }
+/**
+ * d side, t type, o orientation, z zone tag, oz official zone, r rules, u unreadable tags, eur official price(s) per hour, s where the rules come from.
+ * x = OSM and the official zone data disagree: 1 = they list different paid hours (r holds the official ones, ro the OSM ones, absent when OSM
+ * gives no hours); 2 = OSM says free (fee=no) while the official zone says paid at ro.
+ */
+export interface SideRec { d: "l" | "r"; t: string; o?: string; z?: string; oz?: string; r: Regulation[]; u?: string[]; eur?: number[]; x?: 1 | 2; ro?: TimeWindow[]; s?: "official" | "bay" }
 export interface WayRec { id: string; n?: string; g: string; s: SideRec[] }
 export interface LotRec { id: string; k: string; t: string; n?: string; c?: number; h?: string; z?: string; g: string; r: Regulation[]; u?: string[] }
 export interface MachRec { id: string; p: [number, number]; pay?: string[] }
@@ -51,7 +55,15 @@ export function nearestWays(cells: CellData[], lat: number, lng: number, maxM = 
   return out.sort((a, b) => a.distM - b.distM);
 }
 
+/** Does a tap here select anything (a street within r metres or a special bay)? A tap that selects nothing must not reopen a closed details card. */
+export function tapHits(cells: CellData[], lat: number, lng: number, r = 40): boolean {
+  return nearestWays(cells, lat, lng, r).length > 0 || nearestBays(cells, lat, lng, 25).length > 0;
+}
+
 const PARKABLE = new Set(["lane", "street_side", "on_kerb", "half_on_kerb", "bay", "marked", "unknown"]);
+
+/** Why a side is shown as "unclear" although the data holds a rule: private / customer parking, or a loading zone whose hours are missing. */
+export type Weak = "private" | "loading_hours" | "conflict_free";
 
 export interface SideAnswer {
   side: "l" | "r";
@@ -67,17 +79,48 @@ export interface SideAnswer {
   eur?: number[];
   /** OpenStreetMap and the official zone data disagree: tell the driver to check the sign */
   conflict?: boolean;
+  /** the rules this answer was computed from (both sources merged, the stricter one wins) */
+  regs: Regulation[];
+  /** the evidence is too weak to call it a ban; shown as unclear (slate), never as free */
+  weak?: Weak;
+  /** the raw record, for the explanation */
+  rec: SideRec;
+}
+
+const BLOCKING = new Set(["no_stopping", "no_parking", "residents_only", "disabled_only", "loading_only", "ev_charging_only", "taxi_only", "car_sharing_only"]);
+const NOT_PUBLIC = /^access=(private|customers|no)$/;
+
+/** Both sources merged for a side where they disagree: the official paid hours stay, and the other source's paid hours are added (the stricter one wins). */
+export function mergedRegs(s: SideRec): Regulation[] {
+  if (!s.x || !s.ro?.length) return s.r;
+  const paid = s.r.find((r) => r.kind === "paid");
+  const extra: Regulation = paid
+    ? { ...paid, when: s.ro }
+    : { kind: "paid", when: s.ro, ...(s.z ? { exemptions: ["residents" as const], permitZone: s.z } : {}) };
+  return [...s.r, extra];
 }
 
 /** What applies on each side of a street at a given time, for a driver profile. */
 export function answerSides(way: WayRec, now: Date, profile: DriverProfile = {}): SideAnswer[] {
   return way.s.map((s) => {
-    if (s.t === "none") return { side: s.d, type: s.t, verdict: null, assumedFree: false, zone: s.z ?? s.oz, uncertain: false, orientation: s.o, noSpaceMapped: true };
-    if (s.t === "separate") return { side: s.d, type: s.t, verdict: null, assumedFree: false, zone: s.z ?? s.oz, uncertain: false, orientation: s.o };
-    const assumedFree = PARKABLE.has(s.t) && s.r.length === 0;
-    const regs: Regulation[] = assumedFree ? [{ kind: "parking_allowed" }] : s.r;
+    const base = { side: s.d, type: s.t, zone: s.z ?? s.oz, orientation: s.o, rec: s };
+    if (s.t === "none") return { ...base, verdict: null, assumedFree: false, uncertain: false, noSpaceMapped: true, regs: s.r };
+    if (s.t === "separate") return { ...base, verdict: null, assumedFree: false, uncertain: false, regs: s.r };
+    const merged = mergedRegs(s);
+    const notPublic = !!s.u?.some((u) => NOT_PUBLIC.test(u)) && !merged.some((r) => BLOCKING.has(r.kind));
+    if (notPublic) return { ...base, verdict: null, assumedFree: false, uncertain: true, eur: s.eur, conflict: !!s.x, regs: merged, weak: "private" as const };
+    const assumedFree = PARKABLE.has(s.t) && merged.length === 0;
+    const regs: Regulation[] = assumedFree ? [{ kind: "parking_allowed" }] : merged;
     const verdict = evaluate({ kind: "parking_sign", regulations: regs, confidence: "high" }, now, profile);
-    return { side: s.d, type: s.t, verdict, assumedFree, zone: s.z ?? s.oz, uncertain: !!s.u?.length || !!s.x, orientation: s.o, eur: s.eur, conflict: !!s.x };
+    // a loading zone without hours that contradicts the official paid-zone data is not a confirmed all-day ban
+    const loading = merged.filter((r) => r.kind === "loading_only");
+    const weakLoading = !!s.x && verdict.status === "not_allowed" && verdict.driver === "loading_only" && loading.every((r) => !r.when?.length);
+    // the two sources disagree and the time is outside the paid window we know: never say "free" for sure
+    const weakFree = !!s.x && !weakLoading && !assumedFree && verdict.status === "allowed";
+    return {
+      ...base, verdict: weakLoading || weakFree ? null : verdict, assumedFree, uncertain: !!s.u?.length || !!s.x, eur: s.eur, conflict: !!s.x,
+      regs, ...(weakLoading ? { weak: "loading_hours" as const } : weakFree ? { weak: "conflict_free" as const } : {}),
+    };
   });
 }
 

@@ -25,6 +25,8 @@ describe("map events", () => {
     expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "result" }).success).toBe(true);
     expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "park" }).success).toBe(true);
     expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "other" }).success).toBe(false);
+    expect(EVENT_SCHEMAS.map_why_opened.safeParse({ kind: "ban" }).success).toBe(true);
+    expect(EVENT_SCHEMAS.map_why_opened.safeParse({ kind: "x" }).success).toBe(false);
   });
   it("reject out-of-range values and drop anything extra (no search text or coordinates can slip in)", () => {
     expect(EVENT_SCHEMAS.map_time_changed.safeParse({ option: 9 }).success).toBe(false);

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Dict } from "@/lib/i18n/de";
 import { consentStore, useMounted, type Consent } from "@/lib/client/store";
+import { safeSession } from "@/lib/client/safe-storage";
 import { ensureAnonymousSession } from "@/lib/supabase/browser";
 import { saveMe } from "@/lib/client/api";
 import { track } from "@/lib/client/track";
@@ -26,8 +27,8 @@ export function ClientBoot({ consent: t }: { consent: Dict["consent"] }) {
       setReopened(true);
     };
     window.addEventListener(OPEN_CONSENT, onOpen);
-    if (!sessionStorage.getItem("di.opened")) {
-      sessionStorage.setItem("di.opened", "1");
+    if (!safeSession.getItem("di.opened")) {
+      safeSession.setItem("di.opened", "1");
       track("app_opened", { standalone: matchMedia("(display-mode: standalone)").matches });
     }
     return () => window.removeEventListener(OPEN_CONSENT, onOpen);
@@ -36,8 +37,8 @@ export function ClientBoot({ consent: t }: { consent: Dict["consent"] }) {
   useEffect(() => {
     if (!consent) return;
     void ensureAnonymousSession().then((id) => {
-      if (id && !sessionStorage.getItem("di.pushRefreshed")) {
-        sessionStorage.setItem("di.pushRefreshed", "1");
+      if (id && !safeSession.getItem("di.pushRefreshed")) {
+        safeSession.setItem("di.pushRefreshed", "1");
         void refreshPush();
       }
     });

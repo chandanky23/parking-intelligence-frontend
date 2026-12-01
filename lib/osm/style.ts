@@ -21,6 +21,7 @@ export const CLASS_COLOR: Record<ParkClass, string> = {
 
 export function classify(a: SideAnswer): ParkClass {
   if (a.noSpaceMapped) return "none";
+  if (a.weak) return "unclear";
   const v = a.verdict;
   if (!v) return "unclear";
   switch (v.status) {

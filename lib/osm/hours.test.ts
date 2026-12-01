@@ -41,6 +41,14 @@ describe("helpers", () => {
     const s = parseHours("Mo-Sa 09:00-22:00")!;
     expect(toWindows(s.days)).toEqual([{ days: ["mo", "tu", "we", "th", "fr", "sa"], from: "09:00", to: "22:00" }]);
   });
+  it("comma-separated rules (day after a time) parse like semicolons; comma between days does not split", () => {
+    const a = parseHours("Mo-Fr 09:00-20:00, Sa 09:00-18:00")!;
+    expect(a.days.we).toEqual([[540, 1200]]);
+    expect(a.days.sa).toEqual([[540, 1080]]);
+    expect(a.days.su).toEqual([]);
+    expect(parseHours("Mo,We 10:00-12:00")!.days.we).toEqual([[600, 720]]);
+    expect(parseHours("Mo-Fr 06:00-13:00,19:00-20:00")!.days.mo).toEqual([[360, 780], [1140, 1200]]);
+  });
   it("splits conditional values", () => {
     expect(parseConditional("no @ (Mo-Sa 00:00-09:00,22:00-24:00; Su)")).toEqual([{ value: "no", cond: "Mo-Sa 00:00-09:00,22:00-24:00; Su" }]);
     expect(parseConditional("no_parking @ (Mo-Fr 07:00-19:00); loading_only @ (Sa 07:00-14:00)")).toHaveLength(2);

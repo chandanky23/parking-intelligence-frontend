@@ -67,11 +67,16 @@ export function rulesFrom(get: Get, type: SideType): { regs: Regulation[]; zone?
   if (restrCond) {
     const items = parseConditional(restrCond);
     let ok = !!items;
-    for (const it of items ?? []) {
+    // "no_parking @ (09:00-24:00); none @ residents": parking is not allowed at those times except for residents of the zone,
+    // i.e. a residents-only rule (not a ban for everybody)
+    const residentsFree = !!items?.some((x) => x.value === "none" && /^residents?$/i.test(x.cond));
+    for (const it of (items ?? []).filter((x) => !(residentsFree && x.value === "none" && /^residents?$/i.test(x.cond)))) {
       const kind = RESTRICTION[it.value];
       const sched = parseHours(it.cond);
       if (!kind || !sched || phDiffers(sched)) { ok = false; break; }
-      regs.push({ kind, when: toWindows(sched.days, phOff(sched)) });
+      const when = toWindows(sched.days, phOff(sched));
+      if (residentsFree && kind === "no_parking") regs.push({ kind: "residents_only", when, ...(zone ? { permitZone: zone } : {}) });
+      else regs.push({ kind, when });
     }
     if (!ok) unsure.push(`restriction:conditional=${restrCond}`);
   }
@@ -125,7 +130,7 @@ export function rulesFrom(get: Get, type: SideType): { regs: Regulation[]; zone?
   const access = get("access")?.trim().toLowerCase();
   if (access === "residents" || access === "permit") regs.push({ kind: "residents_only", ...(zone ? { permitZone: zone } : {}) });
   else if (access === "private" || access === "customers") {
-    regs.push({ kind: "no_parking" });
+    // not a parking ban: private / customer parking is simply not for public use. query.ts shows it as "private" (slate), never as free.
     unsure.push(`access=${access}`);
   } else if (access && access !== "yes" && access !== "public") unsure.push(`access=${access}`);
   if (get("access:conditional")) unsure.push(`access:conditional=${get("access:conditional")}`);

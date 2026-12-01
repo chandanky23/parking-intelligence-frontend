@@ -34,7 +34,7 @@ describe("map colours", () => {
     expect(f.properties.c).toBe("free_assumed");
   });
   it("classify handles unclear verdicts", () => {
-    expect(classify({ side: "l", type: "separate", verdict: null, assumedFree: false, uncertain: false })).toBe("unclear");
+    expect(classify({ side: "l", type: "separate", verdict: null, assumedFree: false, uncertain: false, regs: [], rec: { d: "l", t: "separate", r: [] } })).toBe("unclear");
   });
   it("lists garages as points", () => {
     const l = lotFeatures([cell]);

@@ -83,7 +83,8 @@ export function parseHours(spec: string): Schedule | null {
   }
   // For each day: where its (final) overnight interval ends in the next morning; applied after all rules.
   const overnightEnd: Record<Day, number> = { mo: 0, tu: 0, we: 0, th: 0, fr: 0, sa: 0, su: 0 };
-  for (const rule of s.split(";").map((r) => r.trim()).filter(Boolean)) {
+  // rules are separated by ";" or by a comma after a time that is followed by a weekday ("Mo-Fr 09:00-20:00, Sa 09:00-18:00")
+  for (const rule of s.split(/;|(?<=\d),\s*(?=[A-Za-z])/).map((r) => r.trim()).filter(Boolean)) {
     const firstDigit = rule.search(/\d/);
     let daysPart = firstDigit >= 0 ? rule.slice(0, firstDigit) : rule;
     const timesPart = firstDigit >= 0 ? rule.slice(firstDigit) : "";

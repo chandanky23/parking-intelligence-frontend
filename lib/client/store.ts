@@ -1,6 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import type { DriverProfile, SignReading } from "@/lib/rules/types";
+import { safeLocal, safeSession } from "./safe-storage";
 
 /** Tiny typed localStorage store with cross-component subscriptions. */
 function createStore<T>(key: string, fallback: T) {
@@ -9,7 +10,7 @@ function createStore<T>(key: string, fallback: T) {
 
   const read = (): T => {
     if (typeof window === "undefined") return fallback;
-    const raw = localStorage.getItem(key);
+    const raw = safeLocal.getItem(key);
     if (cache && cache.raw === raw) return cache.value;
     let value = fallback;
     try {
@@ -19,8 +20,8 @@ function createStore<T>(key: string, fallback: T) {
     return value;
   };
   const write = (value: T | null) => {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, JSON.stringify(value));
+    if (value === null) safeLocal.removeItem(key);
+    else safeLocal.setItem(key, JSON.stringify(value));
     listeners.forEach((l) => l());
   };
   const subscribe = (l: () => void) => {
@@ -75,7 +76,7 @@ export interface StoredScan {
 export const scanCache = {
   get(id: string): StoredScan | null {
     try {
-      const raw = sessionStorage.getItem(`di.scan.${id}`);
+      const raw = safeSession.getItem(`di.scan.${id}`);
       return raw ? (JSON.parse(raw) as StoredScan) : null;
     } catch {
       return null;
@@ -83,11 +84,11 @@ export const scanCache = {
   },
   set(s: StoredScan) {
     try {
-      sessionStorage.setItem(`di.scan.${s.id}`, JSON.stringify(s));
+      safeSession.setItem(`di.scan.${s.id}`, JSON.stringify(s));
     } catch {
       // quota: retry without preview image
       try {
-        sessionStorage.setItem(`di.scan.${s.id}`, JSON.stringify({ ...s, image: undefined }));
+        safeSession.setItem(`di.scan.${s.id}`, JSON.stringify({ ...s, image: undefined }));
       } catch {}
     }
   },

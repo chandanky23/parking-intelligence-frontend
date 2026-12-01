@@ -55,6 +55,23 @@ describe("convertWay edge cases", () => {
     const w = convertWay({ "parking:left": "lane", "parking:left:restriction:conditional": "no_parking @ (Mo-Fr 07:00-19:00)" });
     expect(w.sides[0].regs).toEqual([{ kind: "no_parking", when: [{ days: ["mo", "tu", "we", "th", "fr"], from: "07:00", to: "19:00" }] }]);
   });
+  it("'no_parking @ (hours); none @ residents' is a residents-only rule, not a ban for everybody", () => {
+    const w = convertWay({ "parking:left": "lane", "parking:left:zone": "29", "parking:left:restriction:conditional": "no_parking @ (09:00-24:00); none @ residents" });
+    expect(w.sides[0].regs).toEqual([{ kind: "residents_only", permitZone: "29", when: [{ days: ["mo", "tu", "we", "th", "fr", "sa", "su"], from: "09:00", to: "24:00" }] }]);
+    expect(w.sides[0].unsure).toEqual([]);
+  });
+  it("comma between the windows: 'no_parking @ (Mo-Fr 09:00-20:00, Sa 09:00-18:00); none @ residents' is residents only", () => {
+    const w = convertWay({ "parking:left": "lane", "parking:left:zone": "14", "parking:left:restriction:conditional": "no_parking @ (Mo-Fr 09:00-20:00, Sa 09:00-18:00); none @ residents" });
+    expect(w.sides[0].unsure).toEqual([]);
+    expect(w.sides[0].regs).toEqual([
+      { kind: "residents_only", permitZone: "14", when: [{ days: ["mo", "tu", "we", "th", "fr"], from: "09:00", to: "20:00" }, { days: ["sa"], from: "09:00", to: "18:00" }] },
+    ]);
+  });
+  it("access=private / customers is not a parking ban: no rule, only a note", () => {
+    const w = convertWay({ "parking:right": "lane", "parking:right:access": "private" });
+    expect(w.sides[0].regs).toEqual([]);
+    expect(w.sides[0].unsure).toEqual(["access=private"]);
+  });
   it("keeps what it cannot read as 'unsure' instead of guessing", () => {
     const w = convertWay({ "parking:left": "lane", "parking:left:fee": "yes", "parking:left:fee:conditional": "no @ (sunrise-sunset)", "parking:left:maxstay": "3" });
     expect(w.sides[0].unsure).toEqual(["fee:conditional=no @ (sunrise-sunset)", "maxstay=3"]);

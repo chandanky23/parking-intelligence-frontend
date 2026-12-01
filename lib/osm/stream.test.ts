@@ -76,3 +76,26 @@ describe("limiter", () => {
     expect(await run(async () => 7)).toBe(7);
   });
 });
+
+describe("incremental recolouring with the weak-evidence classes", () => {
+  it("a loading zone that is red inside its hours and unclear (not free) outside them follows the time through the diff", () => {
+    const g = encodePolyline([[52.5, 13.4], [52.51, 13.4]]);
+    const w: WayRec = { id: "w7", g, s: [{ d: "l", t: "lane", r: [{ kind: "loading_only", when: [{ days: ["mo", "tu", "we", "th", "fr"], from: "08:00", to: "16:00" }] }], x: 2, ro: [{ days: ["mo", "tu", "we", "th", "fr"], from: "09:00", to: "20:00" }] }] };
+    const cache = new WayLineCache(), cells = new StreetCells();
+    const cls = (h: string) => cache.get(w, at("2026-12-02", h), {})[0].properties.c;
+    expect(cls("10:00")).toBe("ban");
+    expect(cls("17:00")).toBe("paid");
+    expect(cls("21:00")).toBe("unclear"); // sources disagree: never a confident green
+    cells.diffCell("a", cache.get(w, at("2026-12-02", "10:00"), {}));
+    expect(cells.diffCell("a", cache.get(w, at("2026-12-02", "17:00"), {})).update).toEqual([{ id: "w7l", c: "paid", chk: 1 }]);
+  });
+  it("private parking and an untimed loading zone with conflict are drawn unclear all day", () => {
+    const g = encodePolyline([[52.5, 13.4], [52.51, 13.4]]);
+    const priv: WayRec = { id: "w8", g, s: [{ d: "l", t: "bay", r: [], u: ["access=private"] }] };
+    const load: WayRec = { id: "w9", g, s: [{ d: "l", t: "lane", r: [{ kind: "loading_only" }], x: 2, ro: [{ days: ["mo"], from: "09:00", to: "20:00" }] }] };
+    for (const h of ["03:00", "12:00", "22:00"]) {
+      expect(new WayLineCache().get(priv, at("2026-12-02", h), {})[0].properties.c).toBe("unclear");
+      expect(new WayLineCache().get(load, at("2026-12-02", h), {})[0].properties.c).toBe("unclear");
+    }
+  });
+});

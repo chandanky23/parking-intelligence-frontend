@@ -4,6 +4,7 @@ import type { Dict } from "@/lib/i18n/de";
 import type { Locale } from "@/lib/i18n/config";
 import type { DriverProfile, VehicleType } from "@/lib/rules/types";
 import { consentStore, profileStore, spotStore } from "@/lib/client/store";
+import { safeSession } from "@/lib/client/safe-storage";
 import { saveMe } from "@/lib/client/api";
 import { track } from "@/lib/client/track";
 import { browserClient } from "@/lib/supabase/browser";
@@ -37,7 +38,7 @@ export function SettingsForm({ lang, t, install }: { lang: Locale; t: Dict["sett
     profileStore.write(null);
     spotStore.write(null);
     consentStore.write(null);
-    sessionStorage.clear();
+    safeSession.clear();
     flash(t.deleted);
     setTimeout(() => location.reload(), 900);
   };

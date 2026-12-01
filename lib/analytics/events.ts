@@ -36,6 +36,7 @@ export const EVENT_SCHEMAS = {
   map_details_reopened: z.object({}),
   map_special_bay_tapped: z.object({ kind: z.enum(["disabled", "ev"]) }),
   pay_explainer_opened: z.object({ source: z.enum(["map", "result", "park"]) }),
+  map_why_opened: z.object({ kind: z.enum(["ban", "residents", "paid", "result"]) }),
   map_error: z.object({ kind: z.enum(["style", "data"]) }),
   spot_shared: z.object({ channel: z.enum(["google_maps", "whatsapp", "native", "copy"]) }),
   profile_updated: z.object({ fields: z.array(z.enum(["residentZone", "ev", "disabledBadge", "vehicle"])) }),

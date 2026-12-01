@@ -196,7 +196,7 @@ async function main() {
     let hasFee = false;
     const sides = w.info.sides.map((s: SideInfo) => {
       st.sides++;
-      let type: string = s.type, regs = s.regs, zone = s.zone, fee = s.fee, src: "official" | "bay" | undefined, conflict = false, eur: number[] | undefined;
+      let type: string = s.type, regs = s.regs, zone = s.zone, fee = s.fee, src: "official" | "bay" | undefined, conflict = false, xcode: 1 | 2 = 1, ro: TimeWindow[] | undefined, eur: number[] | undefined;
       const unsure = [...s.unsure];
 
       const bs = attach.get(`${i}:${s.side}`);
@@ -223,10 +223,12 @@ async function main() {
             inc(st.mismatchPairs, `OSM ${paid.when ? (paid.when as TimeWindow[]).map((x) => `${x.days.join(",")} ${x.from}-${x.to}`).join(" + ") : "always"}  vs official "${off.hours}"`);
             regs = regs.map((r) => (r === paid ? { ...paid, when: officialWindows } : r));
             src = "official"; conflict = true; st.officialOverrides++;
+            // x 1: the two sources list different paid hours. r carries the official ones; ro keeps the OpenStreetMap ones so the app can show both (and use the stricter)
+            if (paid.when?.length) ro = paid.when as TimeWindow[];
           }
-        } else if (fee === "no") { conflict = true; st.freeInZone++; }
+        } else if (fee === "no") { conflict = true; xcode = 2; ro = officialWindows; st.freeInZone++; } // x 2: OSM says free, the official zone says paid at ro
         else if (!regs.some((r) => BLOCKING.has(r.kind))) { regs = [...regs, { kind: "paid", when: officialWindows }]; src = "official"; st.officialAdded++; }
-        if (regs.some((r) => r.kind === "paid")) eur = off.eur;
+        if (regs.some((r) => r.kind === "paid") || (conflict && xcode === 2)) eur = off.eur;
       }
 
       st.sidesByType.set(type, (st.sidesByType.get(type) ?? 0) + 1);
@@ -247,7 +249,7 @@ async function main() {
         if (!byNo.get(zno)) st.zoneTagUnknown++;
         else if (off) { st.zoneTagChecked++; if (off.no === zno) st.zoneTagMatchesLocation++; }
       }
-      return { d: s.side[0], t: type, ...(s.orientation ? { o: s.orientation } : {}), ...(zno ? { z: zno } : {}), ...(!zno && off ? { oz: off.no } : {}), r: regs, ...(unsure.length ? { u: unsure } : {}), ...(eur ? { eur } : {}), ...(conflict ? { x: 1 } : {}), ...(src ? { s: src } : {}) };
+      return { d: s.side[0], t: type, ...(s.orientation ? { o: s.orientation } : {}), ...(zno ? { z: zno } : {}), ...(!zno && off ? { oz: off.no } : {}), r: regs, ...(unsure.length ? { u: unsure } : {}), ...(eur ? { eur } : {}), ...(conflict ? { x: xcode, ...(ro?.length ? { ro } : {}) } : {}), ...(src ? { s: src } : {}) };
     });
     if (w.official) { st.waysInZone++; if (hasFee) st.waysInZoneWithFee++; }
     const rec: WayRec = { id: w.id, ...(w.info.name ? { n: w.info.name } : {}), g: encodePolyline(w.pts), s: sides };
