@@ -26,7 +26,8 @@ Status: **Phase 1 built & verified locally; Supabase (Frankfurt) live** · Last 
 - ✅ Landing page simplified: Scan sign and Parking map as two big buttons with one line each, Upload photo and Sign guide as two smaller buttons, no example box.
 - ✅ Address search on the map: `/api/geocode` asks Photon (komoot, OSM data) from our server so the visitor's IP is not passed on; Berlin results only, cached a day; results snap to the nearest street within 90 m. Privacy text updated (DE/EN).
 - ✅ Map usage events (consent-aware, allow-listed): map_opened, map_location, map_street_checked (source, found, status, time option; ~150 m geohash only with location consent), map_time_changed, map_search (outcome + count only, never the text), map_legend_opened, map_error; park_here now says whether it came from the map or a scan.
-- ⏳ Next: ticket explainer, real-photo accuracy test, then Phase 2 nearby map (OSM)
+- ✅ "Today" timeline on every street side in the map panel (24 h strip in the map colours, marker at the chosen time, screen-reader text). Built with the agent loop in `.claude/agents` (builder, tester, fixer) + `.claude/skills/feature-loop`: builder → tester (real browser) → fixer → retest; 2 rounds, PASS.
+- ⏳ Next: ticket explainer (needs verified Berlin payment facts), real-photo accuracy test, then Phase 2 nearby map (OSM)
 - ⏳ Before public launch: Gemini paid tier, fill legal placeholders, deploy to Vercel (fra1), Turnstile CAPTCHA on anonymous sign-in
 
 ---

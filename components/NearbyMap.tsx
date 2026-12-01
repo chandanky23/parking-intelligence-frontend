@@ -12,6 +12,7 @@ import { track } from "@/lib/client/track";
 import { cellsAround, cellsForView, loadCell } from "@/lib/osm/cells";
 import { distanceM } from "@/lib/osm/geo";
 import { answerSides, nearestMachines, nearestWays, type CellData } from "@/lib/osm/query";
+import { isInformative, summarize, wayTimelines, type Segment } from "@/lib/osm/timeline";
 import { CLASS_COLOR, classify, lotFeatures, machineFeatures, streetFeatures, type ParkClass } from "@/lib/osm/style";
 import type { Verdict } from "@/lib/rules/types";
 import type { Place } from "@/lib/server/geocode";
@@ -280,7 +281,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       .slice(0, 3);
     return {
       streets: picked.map((n) => ({
-        name: n.way.n, dist: n.distM, side: n.side,
+        way: n.way, name: n.way.n, dist: n.distM, side: n.side,
         sides: answerSides(n.way, at, profile).sort((a, b) => (a.side === n.side ? -1 : b.side === n.side ? 1 : 0)),
         // what applies right now: that is what you save when you park
         nowSides: Object.fromEntries(answerSides(n.way, now ?? at, profile).map((a) => [a.side, a.verdict])) as Record<string, Verdict | null>,
@@ -288,6 +289,15 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       machine, garages,
     };
   }, [selected, cells, at, now, profile, lots]);
+
+  // 24 h strips for the shown streets: Berlin day of the chosen time, both sides at once
+  const dayISO = at ? localParts(at).date : null;
+  const dayNow = now ? localParts(now).date : null;
+  const dayMin = at ? localParts(at).minutes : 0;
+  const timelines = useMemo(() => {
+    if (!panel || !dayISO) return [];
+    return panel.streets.map((s) => wayTimelines(s.way, dayISO, profile));
+  }, [panel, dayISO, profile]);
 
   // one usage event per checked place, once its streets are known
   const checked = useRef<unknown>(null);
@@ -442,6 +452,22 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                           </>
                         )}
                         {notes.map((n) => <div key={n} className="small" style={{ color: "var(--muted)" }}>{n}</div>)}
+                        {(() => {
+                          const segs: Segment[] | undefined = timelines[i]?.[a.side];
+                          if (!segs || !isInformative(segs)) return null;
+                          const day = dayISO === dayNow ? t.dayToday : t.dayTomorrow;
+                          const label = summarize(segs, day, (k) => t.legendWord[k], t.otherwise, t.allDay);
+                          return (
+                            <div className="tl">
+                              <span className="tl-day small">{day}</span>
+                              <div className="tl-bar" role="img" aria-label={label}>
+                                {segs.map((g) => <i key={g.from} style={{ left: `${(g.from / 14.4).toFixed(3)}%`, width: `${((g.to - g.from) / 14.4).toFixed(3)}%`, background: CLASS_COLOR[g.cls] }} />)}
+                                <b className="tl-now" style={{ left: `${(dayMin / 14.4).toFixed(3)}%` }} />
+                              </div>
+                              <div className="tl-ticks" aria-hidden>{["00", "06", "12", "18", "24"].map((h) => <span key={h}>{h}</span>)}</div>
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   );

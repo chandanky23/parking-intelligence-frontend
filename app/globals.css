@@ -245,3 +245,14 @@ button.pill[aria-pressed="true"], label.pill[data-on="true"] { background: var(-
 .map-result b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-result small { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map-result-note { padding: 12px 14px; color: var(--muted); }
+
+/* 24 h strip under each street side */
+.tl { margin-top: 8px; }
+.tl-day { color: var(--muted); font-weight: 600; }
+.tl-bar { position: relative; height: 10px; border-radius: 5px; background: #e2e8f0; margin-top: 2px; }
+.tl-bar i { position: absolute; top: 0; bottom: 0; }
+.tl-bar i:first-child { border-radius: 5px 0 0 5px; }
+.tl-bar i:nth-last-child(2) { border-radius: 0 5px 5px 0; }
+.tl-bar i:first-child:nth-last-child(2) { border-radius: 5px; }
+.tl-now { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; background: var(--ink); border-radius: 1px; box-shadow: 0 0 0 1px #fff; }
+.tl-ticks { display: flex; justify-content: space-between; font-size: 11px; line-height: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
