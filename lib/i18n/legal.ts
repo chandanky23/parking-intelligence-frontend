@@ -34,7 +34,7 @@ export const privacy: Record<Locale, Section[]> = {
         "Ergebnis der Auswertung (Text der Schilder, Regeln) wird mit einer anonymen Nutzer-ID gespeichert, damit du es erneut öffnen kannst.",
         "Anonyme Nutzer-ID (Supabase, Server in Frankfurt): technisch notwendig für Ergebnisse und Tageslimits. Keine E-Mail, kein Name.",
         "Missbrauchsschutz: täglich wechselnder, gesalzener Hash aus IP-Adresse und Browserkennung. Die IP-Adresse selbst wird nicht gespeichert.",
-        "Standort: nur wenn du „Ich parke hier“ wählst, um deinen Parkplatz zu speichern bzw. zu teilen.",
+        "Standort: nur wenn du „Ich parke hier“ wählst (um deinen Parkplatz zu speichern bzw. zu teilen) oder die Parkkarte öffnest. Für die Karte bleibt deine Position auf deinem Gerät; angefragt wird nur die Kartendatei deiner ca. 1-km-Umgebung.",
       ],
     },
     {
@@ -85,7 +85,7 @@ export const privacy: Record<Locale, Section[]> = {
         "The reading result (sign text, rules) is stored with an anonymous user ID so you can reopen it.",
         "Anonymous user ID (Supabase, servers in Frankfurt): technically necessary for results and daily limits. No email, no name.",
         "Abuse protection: a daily-rotating, salted hash of IP address and browser string. The IP address itself is not stored.",
-        "Location: only when you choose “I'll park here”, to save/share your spot.",
+        "Location: only when you choose “I'll park here” (to save/share your spot) or open the parking map. For the map, your position stays on your device; only the map file of your ~1 km area is requested.",
       ],
     },
     {

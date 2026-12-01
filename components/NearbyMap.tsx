@@ -1,0 +1,350 @@
+"use client";
+import "maplibre-gl/dist/maplibre-gl.css";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { GeoJSONSource, LayerSpecification, Map as MLMap, Marker } from "maplibre-gl";
+import type { Dict } from "@/lib/i18n/de";
+import { fmt, smartTime, type Locale } from "@/lib/i18n/config";
+import { berlinToDate, localParts } from "@/lib/rules/time";
+import { profileStore } from "@/lib/client/store";
+import { directionsUrl, getPosition } from "@/lib/client/geo";
+import { cellsAround, cellsForView, loadCell } from "@/lib/osm/cells";
+import { distanceM } from "@/lib/osm/geo";
+import { answerSides, nearestMachines, nearestWays, type CellData } from "@/lib/osm/query";
+import { CLASS_COLOR, classify, lotFeatures, machineFeatures, streetFeatures, type ParkClass } from "@/lib/osm/style";
+import { describeVerdict, requirementLabel } from "./VerdictCard";
+import { Icon } from "./Icon";
+
+const STYLE = "https://tiles.openfreemap.org/styles/positron";
+const BERLIN: [number, number] = [13.405, 52.52];
+const MIN_ZOOM = 13.5;
+const LEGEND: ParkClass[] = ["free", "paid", "residents", "ban", "unclear", "none"];
+
+/** Line width (px) by zoom: thick enough to read at a glance, offset so the line sits beside the street, not on its name. */
+const W: [number, number][] = [[13, 3], [15, 4.5], [16, 6], [17, 8], [18, 10], [19, 13], [20, 16], [22, 24]];
+const O: [number, number][] = [[13, 3], [15, 5], [16, 8], [17, 12], [18, 19], [19, 31], [20, 49], [22, 110]];
+const stops = (a: [number, number][], k = 1) => ["interpolate", ["linear"], ["zoom"], ...a.flatMap(([z, v]) => [z, v * k])];
+const COLOR = ["match", ["get", "c"], ...Object.entries(CLASS_COLOR).flat(), "#475569"];
+
+function addStreetLayers(map: MLMap, before?: string) {
+  for (const side of ["l", "r"] as const) {
+    const sg = side === "l" ? -1 : 1;
+    const isSide = ["==", ["get", "d"], side];
+    const cls = (list: string[]) => ["in", ["get", "c"], ["literal", list]];
+    const layer = (id: string, filter: unknown, paint: Record<string, unknown>) =>
+      map.addLayer({ id: `${id}-${side}`, type: "line", source: "streets", minzoom: 13, filter: ["all", isSide, filter], layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-offset": stops(O, sg), ...paint } } as unknown as LayerSpecification, before);
+    layer("casing", ["!=", ["get", "c"], "none"], { "line-color": "#ffffff", "line-width": stops(W.map(([z, w]) => [z, w + 3.5])), "line-opacity": 0.95 });
+    layer("none", ["==", ["get", "c"], "none"], { "line-color": "#b4bdc9", "line-width": stops(W, 0.3), "line-dasharray": [1.5, 2], "line-opacity": 0.8 });
+    layer("dash", cls(["free_assumed", "unclear"]), { "line-color": COLOR, "line-width": stops(W), "line-dasharray": [2.2, 1.2] });
+    layer("solid", cls(["free", "paid", "residents", "ban"]), { "line-color": COLOR, "line-width": stops(W) });
+    layer("chk", ["all", ["==", ["get", "chk"], 1], ["!=", ["get", "c"], "none"]], { "line-color": "#ffffff", "line-width": stops(W, 0.28), "line-dasharray": [1, 2.4] });
+  }
+}
+
+const whenDate = (now: Date, i: number) =>
+  i === 0 ? now : i < 4 ? new Date(now.getTime() + [0, 60, 120, 240][i] * 60_000) : berlinToDate(localParts(new Date(now.getTime() + 864e5)).date, "09:00");
+
+const eurText = (eur: number[] | undefined, lang: Locale) => {
+  if (!eur?.length) return null;
+  const f = (n: number) => n.toLocaleString(lang === "de" ? "de-DE" : "en-GB", { minimumFractionDigits: n % 1 ? 2 : 0 });
+  const lo = Math.min(...eur), hi = Math.max(...eur);
+  return lo === hi ? f(lo) : `${f(lo)}–${f(hi)}`;
+};
+
+interface Props { lang: Locale; t: Dict["nearby"]; tv: Pick<Dict, "verdict" | "req">; back: string }
+
+export function NearbyMap({ lang, t, tv, back }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MLMap | null>(null);
+  const markerRef = useRef<Marker | null>(null);
+  const mlRef = useRef<typeof import("maplibre-gl") | null>(null);
+  const store = useRef(new Map<string, CellData>());
+  const missing = useRef(new Set<string>());
+
+  const [attempt, setAttempt] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [mapError, setMapError] = useState(false);
+  const [dataError, setDataError] = useState(false);
+  const [outside, setOutside] = useState(false);
+  const [zoomedOut, setZoomedOut] = useState(false);
+  const [cells, setCells] = useState<CellData[]>([]);
+  const [now, setNow] = useState<Date | null>(null);
+  const [whenIdx, setWhenIdx] = useState(0);
+  const [selected, setSelected] = useState<{ lat: number; lng: number } | null>(null);
+  const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
+  const [locDenied, setLocDenied] = useState(false);
+  const [legendOpen, setLegendOpen] = useState(true);
+
+  useEffect(() => {
+    const first = setTimeout(() => setNow(new Date()), 0);
+    const tick = setInterval(() => setNow(new Date()), 60_000);
+    return () => { clearTimeout(first); clearInterval(tick); };
+  }, []);
+
+  /** Make sure the cells for these hashes are loaded; returns true if any exist (i.e. we cover this area). */
+  const ensure = useCallback(async (hashes: string[]) => {
+    const todo = hashes.filter((h) => !store.current.has(h) && !missing.current.has(h));
+    const res = await Promise.allSettled(todo.map(async (h) => [h, await loadCell(h)] as const));
+    let failed = false;
+    for (const r of res) {
+      if (r.status === "rejected") failed = true;
+      else if (r.value[1]) store.current.set(r.value[0], r.value[1]);
+      else missing.current.add(r.value[0]);
+    }
+    setDataError(failed);
+    if (todo.length) setCells([...store.current.values()]);
+    return hashes.some((h) => store.current.has(h));
+  }, []);
+
+  const loadView = useCallback(async () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const low = map.getZoom() < MIN_ZOOM;
+    setZoomedOut(low);
+    if (low) return;
+    const b = map.getBounds();
+    setOutside(!(await ensure(cellsForView(b.getSouth(), b.getWest(), b.getNorth(), b.getEast()))));
+  }, [ensure]);
+
+  const place = useCallback(async (lat: number, lng: number) => {
+    const map = mapRef.current, ml = mlRef.current;
+    if (!map || !ml) return;
+    setSelected({ lat, lng });
+    if (markerRef.current) markerRef.current.setLngLat([lng, lat]);
+    else markerRef.current = new ml.Marker({ color: "#15120e" }).setLngLat([lng, lat]).addTo(map);
+    setOutside(!(await ensure(cellsAround(lat, lng))));
+  }, [ensure]);
+
+  const locate = useCallback(async (fly = true) => {
+    try {
+      const pos = await getPosition();
+      const { latitude: lat, longitude: lng } = pos.coords;
+      setYou({ lat, lng });
+      setLocDenied(false);
+      mapRef.current?.flyTo({ center: [lng, lat], zoom: Math.max(mapRef.current.getZoom(), 17), duration: fly ? 900 : 0 });
+      void place(lat, lng);
+    } catch {
+      setLocDenied(true);
+    }
+  }, [place]);
+
+  // ── create the map
+  useEffect(() => {
+    let disposed = false;
+    let created: MLMap | undefined;
+    let loaded = false;
+    const timeout = setTimeout(() => { if (!loaded) setMapError(true); }, 20_000);
+    (async () => {
+      const ml = await import("maplibre-gl");
+      if (disposed || !box.current) return;
+      ml.setWorkerUrl("/vendor/maplibre-gl-worker.mjs");
+      mlRef.current = ml;
+      const map = new ml.Map({
+        container: box.current, style: STYLE, center: BERLIN, zoom: 14, maxZoom: 20,
+        attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+      });
+      created = map;
+      mapRef.current = map;
+      map.touchZoomRotate.disableRotation();
+      // the credit text is always visible in the panel below (OpenFreeMap, OpenStreetMap, Land Berlin)
+      if (process.env.NODE_ENV !== "production") (window as unknown as { __map?: MLMap }).__map = map;
+      map.on("error", () => { if (!loaded) setMapError(true); });
+      map.on("load", () => {
+        loaded = true;
+        const m = map;
+        const empty = { type: "FeatureCollection" as const, features: [] };
+        for (const id of ["streets", "lots", "machines", "you"]) m.addSource(id, { type: "geojson", data: empty });
+        const label = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
+        addStreetLayers(m, label);
+        m.addLayer({ id: "machines", type: "circle", source: "machines", minzoom: 16, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 16, 5, 19, 9], "circle-color": "#0f766e", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+        m.addLayer({ id: "lots", type: "circle", source: "lots", minzoom: 14, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14, 8, 18, 14], "circle-color": "#1d4ed8", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+        m.addLayer({ id: "lots-p", type: "symbol", source: "lots", minzoom: 14, layout: { "text-field": "P", "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 14, 11, 18, 17], "text-allow-overlap": true }, paint: { "text-color": "#fff" } });
+        m.addLayer({ id: "you-halo", type: "circle", source: "you", paint: { "circle-radius": 22, "circle-color": "#2563eb", "circle-opacity": 0.18 } });
+        m.addLayer({ id: "you-dot", type: "circle", source: "you", paint: { "circle-radius": 8, "circle-color": "#2563eb", "circle-stroke-color": "#fff", "circle-stroke-width": 3 } });
+        clearTimeout(timeout);
+        setMapError(false);
+        setReady(true);
+        void loadView();
+        void locate(false);
+      });
+      map.on("moveend", () => void loadView());
+      map.on("click", (e) => void place(e.lngLat.lat, e.lngLat.lng));
+    })();
+    return () => {
+      disposed = true;
+      clearTimeout(timeout);
+      markerRef.current?.remove();
+      markerRef.current = null;
+      created?.remove();
+      mapRef.current = null;
+      setReady(false);
+    };
+  }, [attempt, loadView, locate, place]);
+
+  // ── data for the chosen time
+  const at = useMemo(() => (now ? whenDate(now, whenIdx) : null), [now, whenIdx]);
+  const profile = useMemo(() => (ready ? profileStore.read() : {}), [ready]);
+  const streets = useMemo(() => (at ? streetFeatures(cells, at, profile) : []), [cells, at, profile]);
+  const lots = useMemo(() => lotFeatures(cells), [cells]);
+  const machines = useMemo(() => machineFeatures(cells), [cells]);
+
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    const set = (id: string, features: unknown[]) => (m.getSource(id) as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features } as never);
+    set("streets", streets);
+    set("lots", lots);
+    set("machines", machines);
+  }, [ready, streets, lots, machines]);
+
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    (m.getSource("you") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: you ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [you.lng, you.lat] } }] : [] } as never);
+  }, [ready, you]);
+
+  // ── the answer for the tapped place
+  const panel = useMemo(() => {
+    if (!selected || !at) return null;
+    const near = nearestWays(cells, selected.lat, selected.lng, 40);
+    const picked = near.filter((n, i) => i === 0 || n.way.n !== near[0].way.n).slice(0, 2);
+    const machine = nearestMachines(cells, selected.lat, selected.lng, 1)[0];
+    const garages = lots
+      .filter((l) => l.properties.k !== "bay")
+      .map((l) => ({ p: l.properties, d: distanceM(selected.lat, selected.lng, l.geometry.coordinates[1], l.geometry.coordinates[0]) }))
+      .filter((g) => g.d <= 450)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 3);
+    return {
+      streets: picked.map((n) => ({
+        name: n.way.n, dist: n.distM, side: n.side,
+        sides: answerSides(n.way, at, profile).sort((a, b) => (a.side === n.side ? -1 : b.side === n.side ? 1 : 0)),
+      })),
+      machine, garages,
+    };
+  }, [selected, cells, at, profile, lots]);
+
+  const T = tv.verdict;
+  const swatch = (c: ParkClass) => (
+    <span className="swatch" data-dash={c === "free_assumed" || c === "unclear" || c === "none" ? 1 : 0} style={{ ["--c" as string]: CLASS_COLOR[c] }} aria-hidden />
+  );
+
+  return (
+    <div className="mapview">
+      <div ref={box} className="map-canvas" aria-label={t.title} />
+
+      <div className="map-top">
+        <div className="row" style={{ gap: 8 }}>
+          <Link href={`/${lang}`} className="btn btn--icon map-btn" aria-label={back}><Icon.Back size={18} /></Link>
+          <strong className="map-title">{t.title}</strong>
+          <button className="btn btn--icon map-btn" onClick={() => void locate()} aria-label={t.locate} disabled={!ready}><Icon.Pin size={18} /></button>
+        </div>
+        <div className="map-chips" role="group" aria-label={t.when[0]}>
+          {t.when.map((label, i) => (
+            <button key={label} className="pill" aria-pressed={whenIdx === i} onClick={() => setWhenIdx(i)}>{label}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="map-legend" data-open={legendOpen}>
+        <button className="map-legend-head" onClick={() => setLegendOpen((o) => !o)} aria-expanded={legendOpen}>{t.legendTitle}</button>
+        {legendOpen && (
+          <ul>
+            {LEGEND.map((c) => <li key={c}>{swatch(c)}{t.legend[c]}</li>)}
+            <li><span className="swatch swatch--check" aria-hidden />{t.legendCheck}</li>
+          </ul>
+        )}
+      </div>
+
+      {!ready && !mapError && <div className="map-status" role="status"><span className="spinner" /> {t.loading}</div>}
+      {mapError && (
+        <div className="map-status map-status--err" role="alert">
+          {t.mapError}
+          <button className="btn btn--soft" onClick={() => { setMapError(false); setAttempt((a) => a + 1); }}>{t.retry}</button>
+        </div>
+      )}
+
+      <div className="map-sheet">
+        {zoomedOut && <p className="small">{t.zoomIn}</p>}
+        {outside && !zoomedOut && <p className="small">{t.outside}</p>}
+        {dataError && (
+          <p className="small">{t.mapError} <button className="linklike" onClick={() => void loadView()}>{t.retry}</button></p>
+        )}
+        {!panel && !zoomedOut && !outside && <p className="small">{locDenied ? t.locDenied : t.hint}</p>}
+
+        {panel && at && (
+          <div className="stack" style={{ gap: 12 }}>
+            {panel.streets.length === 0 && <p className="small">{t.noStreet}</p>}
+            {panel.streets.map((s, i) => (
+              <section key={i} className="stack" style={{ gap: 8 }}>
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <strong className="h3">{s.name ?? t.unnamed}</strong>
+                  {at !== now && <span className="small">{at.toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })}</span>}
+                </div>
+                {s.sides.map((a) => {
+                  const c = classify(a);
+                  const d = a.verdict ? describeVerdict(a.verdict, "parking_sign", lang, at, T) : null;
+                  const price = c === "paid" ? eurText(a.eur, lang) : null;
+                  const notes = [
+                    a.noSpaceMapped && t.noSpace,
+                    !a.noSpaceMapped && !a.verdict && t.separate,
+                    a.assumedFree && t.assumed,
+                    a.conflict && t.conflict,
+                  ].filter(Boolean) as string[];
+                  return (
+                    <div key={a.side} className="side-row" style={{ ["--c" as string]: CLASS_COLOR[c] }}>
+                      {swatch(c)}
+                      <div className="grow">
+                        <div className="small" style={{ fontWeight: 600 }}>
+                          {a.side === "l" ? t.left : t.right}{a.side === s.side ? ` · ${t.here}` : ""}
+                          {a.zone ? ` · ${fmt(t.zone, { zone: a.zone })}` : ""}
+                        </div>
+                        {d && a.verdict && (
+                          <>
+                            <div style={{ fontWeight: 600 }}>
+                              {d.headline}
+                              {d.sub && !(c === "paid" && !a.verdict.leaveBy) ? <span className="small" style={{ fontWeight: 400 }}> · {d.sub}</span> : null}
+                            </div>
+                            {a.verdict.requirements.length > 0 && (
+                              <div className="small">{a.verdict.requirements.map((r) => requirementLabel(r, tv.req, lang)).join(" · ")}</div>
+                            )}
+                            {a.verdict.nextChange && (
+                              <div className="small">{fmt(T.changesAt, { time: smartTime(lang, a.verdict.nextChange.at, at) })}</div>
+                            )}
+                          </>
+                        )}
+                        {price && <div className="small">{fmt(t.price, { eur: price })}</div>}
+                        {notes.map((n) => <div key={n} className="small" style={{ color: "var(--muted)" }}>{n}</div>)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </section>
+            ))}
+
+            {panel.machine && panel.machine.distM < 300 && (
+              <div className="small row" style={{ gap: 8 }}><span className="swatch swatch--dot" style={{ ["--c" as string]: "#0f766e" }} aria-hidden />{fmt(t.machine, { m: Math.round(panel.machine.distM) })}</div>
+            )}
+            {panel.garages.length > 0 && (
+              <div className="stack" style={{ gap: 4 }}>
+                <span className="eyebrow">{t.garages}</span>
+                {panel.garages.map((g) => (
+                  <div key={String(g.p.id)} className="small row" style={{ gap: 8 }}>
+                    <span className="swatch swatch--dot" style={{ ["--c" as string]: "#1d4ed8" }} aria-hidden />
+                    <span className="grow">{String(g.p.n) || (g.p.k === "garage" ? t.garage : t.carPark)}{Number(g.p.cap) ? ` · ${fmt(t.spaces, { n: Number(g.p.cap) })}` : ""}</span>
+                    <span>{Math.round(g.d)} m</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="row" style={{ gap: 10 }}>
+              <Link href={`/${lang}/scan`} className="btn btn--primary grow" style={{ height: 48, fontSize: 15 }}><Icon.Camera size={16} /> {t.scan}</Link>
+              {selected && <a className="btn btn--soft" href={directionsUrl(selected.lat, selected.lng)} target="_blank" rel="noopener noreferrer">{t.navigate}</a>}
+            </div>
+          </div>
+        )}
+        <p className="small" style={{ color: "var(--muted)", margin: "10px 0 0" }}>{t.credit}</p>
+      </div>
+    </div>
+  );
+}

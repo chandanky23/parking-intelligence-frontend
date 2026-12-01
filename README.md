@@ -26,7 +26,7 @@ Import the folder as a project (framework: Next.js), set env vars from `.env.exa
 
 ## Nearby parking data (Berlin)
 `npm run osm:build` (needs `brew install osmium-tool`) downloads Berlin from Geofabrik, merges Berlin's official parking-zone data
-(WFS, dl-de/zero-2.0) and writes static map cells to `data/out/` (not committed). `npm run osm:try` asks "can I park here?" for sample places.
+(WFS, dl-de/zero-2.0) and writes static map cells to `public/parking/` (committed, served by the app; the map page is `/de/nearby`). `npm run osm:try` asks "can I park here?" for sample places.
 Data: © OpenStreetMap contributors (ODbL; derived data files must stay open under the same licence).
 
 ## Cost cap (scan limits)

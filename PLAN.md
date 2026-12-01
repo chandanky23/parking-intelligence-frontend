@@ -20,7 +20,8 @@ Status: **Phase 1 built & verified locally; Supabase (Frankfurt) live** · Last 
 - ✅ Cost cap: per-address (6/min, 60/day), per-user (20/day) and global (500/day) scan limits, IPv6 /64-aware; Gemini call log (`analytics.ai_daily`, `quota_hits`); shutter button centring fix
 - ⏳ CAPTCHA: code + script ready, needs the user's Cloudflare Turnstile keys (see README)
 - ✅ Nearby-parking data proof (Berlin): `npm run osm:build` turns OpenStreetMap + Berlin's official zone data (WFS, dl-de/zero) into 1,942 static geohash cell files (4.4 MB brotli for all of Berlin, ~17 KB per phone); tag→rules converter and `answerSides()` run on the device. 94,662 streets, 12,543 paid sides, 4,477 ticket machines; OSM zone numbers match the official zone in 99%, paid hours agree in ~90%. Gaps: 13,767 sides are mapped as separate bay areas (need bay→street association), `parking:*=no` means "no space mapped" (wording), official hours/prices should win over OSM on conflicts.
-- ⏳ Next: ticket explainer, then Phase 2 nearby map (OSM)
+- ✅ Parking map (`/[lang]/nearby`): MapLibre + OpenFreeMap (positron, neutral base so the parking colours stand out). One thick coloured line per street side with white casing: green free, amber paid/conditions, violet residents, red no parking/stopping, slate dashed unclear, light dotted nothing mapped, white dots = sources disagree (check the sign). Time chips (now, +1/2/4 h, tomorrow 9:00), tap any street for both sides with price, requirements and when it changes, ticket machine, garages, scan link. Cells are static files in `public/parking` (nightly rebuild planned); position never leaves the device.
+- ⏳ Next: nightly GitHub Action for the map data, ticket explainer, then Phase 2 nearby map (OSM)
 - ⏳ Before public launch: Gemini paid tier, fill legal placeholders, deploy to Vercel (fra1), Turnstile CAPTCHA on anonymous sign-in
 
 ---

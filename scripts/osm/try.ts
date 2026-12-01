@@ -4,15 +4,15 @@ import { geohashEncode, geohashNeighbours, distanceM, decodePolyline } from "../
 import { answerSides, nearestMachines, nearestWays, type CellData } from "../../lib/osm/query";
 import { berlinToDate } from "../../lib/rules/time";
 
-const zones = JSON.parse(fs.readFileSync("data/out/zones.json", "utf8")) as { no: string; hours: string; eur: number[]; district: string }[];
+const zones = JSON.parse(fs.readFileSync("public/parking/zones.json", "utf8")) as { no: string; hours: string; eur: number[]; district: string }[];
 const zoneBy = new Map(zones.map((z) => [z.no, z]));
 const load = (lat: number, lng: number) => {
   const cells: CellData[] = [], names: string[] = [];
   for (const c of geohashNeighbours(geohashEncode(lat, lng, 6))) {
-    const f = `data/out/cells/${c}.json`;
+    const f = `public/parking/cells/${c}.json`;
     if (fs.existsSync(f)) { cells.push(JSON.parse(fs.readFileSync(f, "utf8"))); names.push(c); }
   }
-  return { cells, bytes: names.reduce((s, n) => s + fs.statSync(`data/out/cells/${n}.json`).size, 0), n: names.length };
+  return { cells, bytes: names.reduce((s, n) => s + fs.statSync(`public/parking/cells/${n}.json`).size, 0), n: names.length };
 };
 
 const places: [string, number, number][] = [

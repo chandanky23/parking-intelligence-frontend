@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(self), geolocation=(self), microphone=(), payment=(), usb=()" },
         ],
       },
+      {
+        // the map data is rebuilt nightly: let browsers reuse it for an hour, and show the old copy while fetching a new one
+        source: "/parking/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=3600, stale-while-revalidate=86400" }],
+      },
     ];
   },
   async redirects() {

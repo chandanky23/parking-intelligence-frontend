@@ -2,7 +2,7 @@
  * Builds the static "parking cells" the app will read, from OpenStreetMap + Berlin's official zone data.
  *   osmium tags-filter + export → data/osm/parking.geojsonseq   (see scripts/osm/fetch.sh)
  *   npx tsx scripts/osm/build.ts
- * Output: data/out/cells/<geohash6>.json, data/out/zones.json, data/out/stats.json and a printed report.
+ * Output: public/parking/cells/<geohash6>.json, public/parking/zones.json, public/parking/stats.json and a printed report.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -16,7 +16,7 @@ import { normZone, parsePrice, parseZoneTimes, windowsToDays } from "../../lib/o
 import type { Day, Regulation, TimeWindow } from "../../lib/rules/types";
 
 const IN = "data/osm/parking.geojsonseq";
-const OUT = "data/out";
+const OUT = "public/parking";
 const ZONES_CACHE = "data/osm/zones.json";
 const WFS = "https://gdi.berlin.de/services/wfs/parkraumbewirtschaftung?service=WFS&version=2.0.0&request=GetFeature&typeNames=parkraumbewirtschaftung:parkzonen&outputFormat=application/json&srsName=EPSG:4326";
 const PRECISION = 6;

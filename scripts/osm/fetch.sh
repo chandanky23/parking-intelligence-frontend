@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rebuilds the Berlin parking cells from scratch (needs `osmium-tool`: brew install osmium-tool / apt install osmium-tool).
-# Output: data/out/cells/*.json + data/out/zones.json. Run nightly in CI; ~2 minutes plus the 100 MB download.
+# Output: public/parking/cells/*.json + public/parking/zones.json. Run nightly in CI; ~2 minutes plus the 100 MB download.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 mkdir -p data/osm
