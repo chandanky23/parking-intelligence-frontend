@@ -9,7 +9,7 @@ import path from "node:path";
 import readline from "node:readline";
 import zlib from "node:zlib";
 import { convertLot, convertWay, type LotInfo, type SideInfo } from "../../lib/osm/convert";
-import { decodePolyline, encodePolyline, geohashEncode, pointInMultiPolygon, ringBounds } from "../../lib/osm/geo";
+import { encodePolyline, geohashEncode, pointInMultiPolygon, ringBounds } from "../../lib/osm/geo";
 import { normZone, parsePrice, parseZoneTimes, sameMonSat, windowsToDays } from "../../lib/osm/zones";
 import type { Regulation, TimeWindow } from "../../lib/rules/types";
 
@@ -75,6 +75,8 @@ async function main() {
     const line = raw.replace(/^\u001e/, "").trim();
     if (!line) continue;
     st.features++;
+    // GeoJSON coordinates have a different depth per geometry type
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const f = JSON.parse(line) as { id: string; geometry: { type: string; coordinates: any }; properties: Record<string, string> };
     const p = f.properties, g = f.geometry;
 
