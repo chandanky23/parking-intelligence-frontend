@@ -12,7 +12,7 @@ import { convertLot, convertWay, type LotInfo, type SideInfo } from "../../lib/o
 import { distanceM, encodePolyline, geohashEncode, pointInMultiPolygon, ringBounds } from "../../lib/osm/geo";
 import { DAY_LIST, mergeIntervals, toWindows, type Interval } from "../../lib/osm/hours";
 import { distToLine } from "../../lib/osm/query";
-import { normZone, parsePrice, parseZoneTimes, sameMonSat, windowsToDays } from "../../lib/osm/zones";
+import { normZone, parsePrice, parseZoneTimes, windowsToDays } from "../../lib/osm/zones";
 import type { Day, Regulation, TimeWindow } from "../../lib/rules/types";
 
 const IN = "data/osm/parking.geojsonseq";
@@ -74,7 +74,7 @@ async function main() {
     sidesUnsure: 0, unsure: new Map<string, number>(),
     lots: new Map<string, number>(), lotsUnsure: 0, machines: 0,
     waysInZone: 0, waysInZoneWithFee: 0, zoneTagMatchesLocation: 0, zoneTagChecked: 0, zoneTagUnknown: 0,
-    hoursMatch: 0, hoursMismatch: 0, hoursAlways: 0, hoursNoOfficial: 0, hoursUnparsedOfficial: 0, mismatchPairs: new Map<string, number>(),
+    hoursMatch: 0, hoursMismatch: 0, hoursAlways: 0, mismatchPairs: new Map<string, number>(),
   };
 
   const rl = readline.createInterface({ input: fs.createReadStream(IN), crlfDelay: Infinity });
