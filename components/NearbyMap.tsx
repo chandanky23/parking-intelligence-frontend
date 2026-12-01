@@ -13,6 +13,7 @@ import { distanceM } from "@/lib/osm/geo";
 import { answerSides, nearestMachines, nearestWays, type CellData } from "@/lib/osm/query";
 import { CLASS_COLOR, classify, lotFeatures, machineFeatures, streetFeatures, type ParkClass } from "@/lib/osm/style";
 import type { Verdict } from "@/lib/rules/types";
+import type { Place } from "@/lib/server/geocode";
 import { describeVerdict, requirementLabel } from "./VerdictCard";
 import { ParkSheet } from "./ParkSheet";
 import { Icon } from "./Icon";
@@ -72,10 +73,14 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const [cells, setCells] = useState<CellData[]>([]);
   const [now, setNow] = useState<Date | null>(null);
   const [whenIdx, setWhenIdx] = useState(0);
-  const [selected, setSelected] = useState<{ lat: number; lng: number } | null>(null);
+  const [selected, setSelected] = useState<{ lat: number; lng: number; r: number } | null>(null);
   const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
   const [locDenied, setLocDenied] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<Place[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchErr, setSearchErr] = useState(false);
   const [parkFor, setParkFor] = useState<{ verdict: Verdict; lat: number; lng: number } | null>(null);
   const spot = spotStore.use();
   const carRef = useRef<Marker | null>(null);
@@ -111,10 +116,11 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     setOutside(!(await ensure(cellsForView(b.getSouth(), b.getWest(), b.getNorth(), b.getEast()))));
   }, [ensure]);
 
-  const place = useCallback(async (lat: number, lng: number) => {
+  /** r = how far (m) we look for a street: wider for addresses, which are often inside the building */
+  const place = useCallback(async (lat: number, lng: number, r = 40) => {
     const map = mapRef.current, ml = mlRef.current;
     if (!map || !ml) return;
-    setSelected({ lat, lng });
+    setSelected({ lat, lng, r });
     if (markerRef.current) markerRef.current.setLngLat([lng, lat]);
     else markerRef.current = new ml.Marker({ color: "#15120e" }).setLngLat([lng, lat]).addTo(map);
     setOutside(!(await ensure(cellsAround(lat, lng))));
@@ -208,6 +214,38 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     (m.getSource("you") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: you ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [you.lng, you.lat] } }] : [] } as never);
   }, [ready, you]);
 
+  // address search: wait for a pause in typing, then ask our server
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 3) {
+      const id = setTimeout(() => { setResults(null); setSearchErr(false); }, 0);
+      return () => clearTimeout(id);
+    }
+    const ctl = new AbortController();
+    const id = setTimeout(async () => {
+      setSearching(true);
+      setSearchErr(false);
+      try {
+        const r = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, { signal: ctl.signal });
+        if (!r.ok) throw new Error(String(r.status));
+        setResults(((await r.json()) as { results: Place[] }).results);
+      } catch {
+        if (!ctl.signal.aborted) setSearchErr(true);
+      } finally {
+        if (!ctl.signal.aborted) setSearching(false);
+      }
+    }, 300);
+    return () => { ctl.abort(); clearTimeout(id); };
+  }, [query]);
+
+  const choose = (p: Place) => {
+    setQuery("");
+    setResults(null);
+    (document.activeElement as HTMLElement | null)?.blur();
+    mapRef.current?.flyTo({ center: [p.lng, p.lat], zoom: 17, duration: 900 });
+    void place(p.lat, p.lng, 90);
+  };
+
   // the saved car
   useEffect(() => {
     const m = mapRef.current, ml = mlRef.current;
@@ -223,7 +261,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   // ── the answer for the tapped place
   const panel = useMemo(() => {
     if (!selected || !at) return null;
-    const near = nearestWays(cells, selected.lat, selected.lng, 40);
+    const near = nearestWays(cells, selected.lat, selected.lng, selected.r);
     const picked = near.filter((n, i) => i === 0 || n.way.n !== near[0].way.n).slice(0, 2);
     const machine = nearestMachines(cells, selected.lat, selected.lng, 1)[0];
     const garages = lots
@@ -262,9 +300,32 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       <div className="map-top">
         <div className="row" style={{ gap: 8 }}>
           <Link href={`/${lang}`} className="btn btn--icon map-btn" aria-label={back}><Icon.Back size={18} /></Link>
-          <strong className="map-title">{t.title}</strong>
+          <h1 className="sr-only">{t.title}</h1>
+          <label className="map-search">
+            <Icon.Search size={17} />
+            <input
+              type="search" value={query} placeholder={t.search} aria-label={t.search}
+              autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search"
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && results?.[0]) choose(results[0]); if (e.key === "Escape") setQuery(""); }}
+            />
+            {query && <button type="button" className="map-search-x" aria-label={t.clear} onClick={() => setQuery("")}><Icon.Close size={14} /></button>}
+          </label>
           <button className="btn btn--icon map-btn" onClick={() => void locate()} aria-label={t.locate} disabled={!ready}><Icon.Pin size={18} /></button>
         </div>
+        {query.trim().length >= 3 && (
+          <div className="map-results" role="listbox" aria-label={t.search}>
+            {searching && !results && <div className="small map-result-note">{t.searching}</div>}
+            {searchErr && <div className="small map-result-note">{t.searchError}</div>}
+            {results?.length === 0 && !searchErr && <div className="small map-result-note">{t.noResults}</div>}
+            {results?.map((p) => (
+              <button key={`${p.lat},${p.lng},${p.title}`} role="option" aria-selected={false} className="map-result" onClick={() => choose(p)}>
+                <Icon.Pin size={16} />
+                <span><b>{p.title}</b><small>{p.sub}</small></span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="map-chips" role="group" aria-label={t.when[0]}>
           {spot && (
             <button className="pill pill--car" onClick={() => mapRef.current?.flyTo({ center: [spot.lng, spot.lat], zoom: Math.max(mapRef.current.getZoom(), 17) })}>
@@ -309,7 +370,10 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
             {panel.streets.map((s, i) => (
               <section key={i} className="stack" style={{ gap: 8 }}>
                 <div className="row" style={{ justifyContent: "space-between" }}>
-                  <strong className="h3">{s.name ?? t.unnamed}</strong>
+                  <span>
+                    <strong className="h3">{s.name ?? t.unnamed}</strong>
+                    {s.dist > 40 && <span className="small" style={{ color: "var(--muted)" }}> · {fmt(t.streetAway, { m: Math.round(s.dist) })}</span>}
+                  </span>
                   {at !== now && <span className="small">{at.toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })}</span>}
                 </div>
                 {s.sides.map((a) => {

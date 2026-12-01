@@ -100,6 +100,12 @@ export const Icon = {
       <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.2A8 8 0 1 1 20 12Z" />
     </svg>
   ),
+  Search: ({ size = 18 }: P) => (
+    <svg {...s(size)} {...stroke} strokeWidth={2}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m16 16 4.5 4.5" />
+    </svg>
+  ),
   Chevron: ({ size = 18 }: P) => (
     <svg {...s(size)} {...stroke} strokeWidth={2}>
       <path d="m9 6 6 6-6 6" />

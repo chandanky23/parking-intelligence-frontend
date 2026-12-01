@@ -35,6 +35,7 @@ export const privacy: Record<Locale, Section[]> = {
         "Anonyme Nutzer-ID (Supabase, Server in Frankfurt): technisch notwendig für Ergebnisse und Tageslimits. Keine E-Mail, kein Name.",
         "Missbrauchsschutz: täglich wechselnder, gesalzener Hash aus IP-Adresse und Browserkennung. Die IP-Adresse selbst wird nicht gespeichert.",
         "Standort: nur wenn du „Ich parke hier“ wählst (um deinen Parkplatz zu speichern bzw. zu teilen) oder die Parkkarte öffnest. Für die Karte bleibt deine Position auf deinem Gerät; angefragt wird nur die Kartendatei deiner ca. 1-km-Umgebung.",
+        "Adresssuche auf der Karte: Der eingegebene Text wird über unseren Server an den Suchdienst Photon (komoot, Deutschland) gesendet, um den Ort zu finden. Wir speichern ihn nicht; deine IP-Adresse wird nicht weitergegeben.",
       ],
     },
     {
@@ -86,6 +87,7 @@ export const privacy: Record<Locale, Section[]> = {
         "Anonymous user ID (Supabase, servers in Frankfurt): technically necessary for results and daily limits. No email, no name.",
         "Abuse protection: a daily-rotating, salted hash of IP address and browser string. The IP address itself is not stored.",
         "Location: only when you choose “I'll park here” (to save/share your spot) or open the parking map. For the map, your position stays on your device; only the map file of your ~1 km area is requested.",
+        "Address search on the map: the text you type is sent through our server to the Photon search service (komoot, Germany) to find the place. We do not store it; your IP address is not passed on.",
       ],
     },
     {

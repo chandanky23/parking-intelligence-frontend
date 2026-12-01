@@ -24,7 +24,8 @@ Status: **Phase 1 built & verified locally; Supabase (Frankfurt) live** · Last 
 - ✅ Nightly map data refresh: `.github/workflows/refresh-parking-data.yml` (03:30 UTC + manual run) downloads Berlin, rebuilds the cells, refuses to publish if the result looks broken, and commits only when cells changed. No secrets, no database.
 - ✅ Park here from the map: each parkable street side has a button that saves the spot (reminder, calendar file, share) and shows 🚗 on the map; "My car" chip flies back to it.
 - ✅ Landing page simplified: Scan sign and Parking map as two big buttons with one line each, Upload photo and Sign guide as two smaller buttons, no example box.
-- ⏳ Next: address search on the map, map usage events, ticket explainer, then Phase 2 nearby map (OSM)
+- ✅ Address search on the map: `/api/geocode` asks Photon (komoot, OSM data) from our server so the visitor's IP is not passed on; Berlin results only, cached a day; results snap to the nearest street within 90 m. Privacy text updated (DE/EN).
+- ⏳ Next: map usage events, ticket explainer, then Phase 2 nearby map (OSM)
 - ⏳ Before public launch: Gemini paid tier, fill legal placeholders, deploy to Vercel (fra1), Turnstile CAPTCHA on anonymous sign-in
 
 ---
