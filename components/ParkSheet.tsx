@@ -37,7 +37,7 @@ export function ParkSheet({
   useEffect(() => {
     if (fixed) {
       spotStore.write(fixed);
-      track("park_here", { status: verdict.status, hasLimit: !!fixed.leaveBy });
+      track("park_here", { status: verdict.status, hasLimit: !!fixed.leaveBy, source: "map" });
       return;
     }
     let alive = true;
@@ -47,7 +47,7 @@ export function ParkSheet({
         const s = make(pos.coords.latitude, pos.coords.longitude);
         spotStore.write(s);
         setLocated(s);
-        track("park_here", { status: verdict.status, hasLimit: !!verdict.leaveBy });
+        track("park_here", { status: verdict.status, hasLimit: !!verdict.leaveBy, source: "scan" });
       })
       .catch(() => alive && setDenied(true));
     return () => {

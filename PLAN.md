@@ -25,7 +25,8 @@ Status: **Phase 1 built & verified locally; Supabase (Frankfurt) live** · Last 
 - ✅ Park here from the map: each parkable street side has a button that saves the spot (reminder, calendar file, share) and shows 🚗 on the map; "My car" chip flies back to it.
 - ✅ Landing page simplified: Scan sign and Parking map as two big buttons with one line each, Upload photo and Sign guide as two smaller buttons, no example box.
 - ✅ Address search on the map: `/api/geocode` asks Photon (komoot, OSM data) from our server so the visitor's IP is not passed on; Berlin results only, cached a day; results snap to the nearest street within 90 m. Privacy text updated (DE/EN).
-- ⏳ Next: map usage events, ticket explainer, then Phase 2 nearby map (OSM)
+- ✅ Map usage events (consent-aware, allow-listed): map_opened, map_location, map_street_checked (source, found, status, time option; ~150 m geohash only with location consent), map_time_changed, map_search (outcome + count only, never the text), map_legend_opened, map_error; park_here now says whether it came from the map or a scan.
+- ⏳ Next: ticket explainer, real-photo accuracy test, then Phase 2 nearby map (OSM)
 - ⏳ Before public launch: Gemini paid tier, fill legal placeholders, deploy to Vercel (fra1), Turnstile CAPTCHA on anonymous sign-in
 
 ---

@@ -7,7 +7,8 @@ import type { Dict } from "@/lib/i18n/de";
 import { fmt, smartTime, type Locale } from "@/lib/i18n/config";
 import { berlinToDate, localParts } from "@/lib/rules/time";
 import { profileStore, spotStore } from "@/lib/client/store";
-import { directionsUrl, getPosition } from "@/lib/client/geo";
+import { directionsUrl, geohash, getPosition } from "@/lib/client/geo";
+import { track } from "@/lib/client/track";
 import { cellsAround, cellsForView, loadCell } from "@/lib/osm/cells";
 import { distanceM } from "@/lib/osm/geo";
 import { answerSides, nearestMachines, nearestWays, type CellData } from "@/lib/osm/query";
@@ -73,7 +74,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const [cells, setCells] = useState<CellData[]>([]);
   const [now, setNow] = useState<Date | null>(null);
   const [whenIdx, setWhenIdx] = useState(0);
-  const [selected, setSelected] = useState<{ lat: number; lng: number; r: number } | null>(null);
+  const [selected, setSelected] = useState<{ lat: number; lng: number; r: number; src: "tap" | "search" | "locate" } | null>(null);
   const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
   const [locDenied, setLocDenied] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
@@ -102,6 +103,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       else missing.current.add(r.value[0]);
     }
     setDataError(failed);
+    if (failed) track("map_error", { kind: "data" });
     if (todo.length) setCells([...store.current.values()]);
     return hashes.some((h) => store.current.has(h));
   }, []);
@@ -117,10 +119,10 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   }, [ensure]);
 
   /** r = how far (m) we look for a street: wider for addresses, which are often inside the building */
-  const place = useCallback(async (lat: number, lng: number, r = 40) => {
+  const place = useCallback(async (lat: number, lng: number, r = 40, src: "tap" | "search" | "locate" = "tap") => {
     const map = mapRef.current, ml = mlRef.current;
     if (!map || !ml) return;
-    setSelected({ lat, lng, r });
+    setSelected({ lat, lng, r, src });
     if (markerRef.current) markerRef.current.setLngLat([lng, lat]);
     else markerRef.current = new ml.Marker({ color: "#15120e" }).setLngLat([lng, lat]).addTo(map);
     setOutside(!(await ensure(cellsAround(lat, lng))));
@@ -133,8 +135,10 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       setYou({ lat, lng });
       setLocDenied(false);
       mapRef.current?.flyTo({ center: [lng, lat], zoom: Math.max(mapRef.current.getZoom(), 17), duration: fly ? 900 : 0 });
-      void place(lat, lng);
+      track("map_location", { result: "ok" });
+      void place(lat, lng, 45, "locate");
     } catch {
+      track("map_location", { result: "denied" });
       setLocDenied(true);
     }
   }, [place]);
@@ -144,7 +148,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     let disposed = false;
     let created: MLMap | undefined;
     let loaded = false;
-    const timeout = setTimeout(() => { if (!loaded) setMapError(true); }, 20_000);
+    const timeout = setTimeout(() => { if (!loaded) { setMapError(true); track("map_error", { kind: "style" }); } }, 20_000);
     (async () => {
       const ml = await import("maplibre-gl");
       if (disposed || !box.current) return;
@@ -159,7 +163,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       map.touchZoomRotate.disableRotation();
       // the credit text is always visible in the panel below (OpenFreeMap, OpenStreetMap, Land Berlin)
       if (process.env.NODE_ENV !== "production") (window as unknown as { __map?: MLMap }).__map = map;
-      map.on("error", () => { if (!loaded) setMapError(true); });
+      map.on("error", () => { if (!loaded) { setMapError(true); track("map_error", { kind: "style" }); } });
       map.on("load", () => {
         loaded = true;
         const m = map;
@@ -175,6 +179,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         clearTimeout(timeout);
         setMapError(false);
         setReady(true);
+        track("map_opened", {});
         void loadView();
         void locate(false);
       });
@@ -228,9 +233,11 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       try {
         const r = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, { signal: ctl.signal });
         if (!r.ok) throw new Error(String(r.status));
-        setResults(((await r.json()) as { results: Place[] }).results);
+        const list = ((await r.json()) as { results: Place[] }).results;
+        setResults(list);
+        if (!list.length) track("map_search", { outcome: "none", count: 0 });
       } catch {
-        if (!ctl.signal.aborted) setSearchErr(true);
+        if (!ctl.signal.aborted) { setSearchErr(true); track("map_search", { outcome: "error", count: 0 }); }
       } finally {
         if (!ctl.signal.aborted) setSearching(false);
       }
@@ -243,7 +250,8 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     setResults(null);
     (document.activeElement as HTMLElement | null)?.blur();
     mapRef.current?.flyTo({ center: [p.lng, p.lat], zoom: 17, duration: 900 });
-    void place(p.lat, p.lng, 90);
+    track("map_search", { outcome: "picked", count: results?.length ?? 0 });
+    void place(p.lat, p.lng, 90, "search");
   };
 
   // the saved car
@@ -280,6 +288,20 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       machine, garages,
     };
   }, [selected, cells, at, now, profile, lots]);
+
+  // one usage event per checked place, once its streets are known
+  const checked = useRef<unknown>(null);
+  useEffect(() => {
+    if (!selected || !panel || !cells.length || checked.current === selected) return;
+    checked.current = selected;
+    const first = panel.streets[0];
+    const own = first?.sides.find((a) => a.side === first.side) ?? first?.sides[0];
+    track(
+      "map_street_checked",
+      { source: selected.src, found: !!first, status: own?.verdict?.status ?? "unclear", option: whenIdx },
+      geohash(selected.lat, selected.lng, 7),
+    );
+  }, [selected, panel, cells, whenIdx]);
 
   /** Save the spot where you tapped, or at your exact position if you are standing right there. */
   const startPark = (verdict: Verdict) => {
@@ -333,13 +355,13 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
             </button>
           )}
           {t.when.map((label, i) => (
-            <button key={label} className="pill" aria-pressed={whenIdx === i} onClick={() => setWhenIdx(i)}>{label}</button>
+            <button key={label} className="pill" aria-pressed={whenIdx === i} onClick={() => { setWhenIdx(i); track("map_time_changed", { option: i }); }}>{label}</button>
           ))}
         </div>
       </div>
 
       <div className="map-legend" data-open={legendOpen}>
-        <button className="map-legend-head" onClick={() => setLegendOpen((o) => !o)} aria-expanded={legendOpen}>{t.legendTitle}</button>
+        <button className="map-legend-head" onClick={() => { if (!legendOpen) track("map_legend_opened", {}); setLegendOpen((o) => !o); }} aria-expanded={legendOpen}>{t.legendTitle}</button>
         {legendOpen && (
           <ul>
             {LEGEND.map((c) => <li key={c}>{swatch(c)}{t.legend[c]}</li>)}

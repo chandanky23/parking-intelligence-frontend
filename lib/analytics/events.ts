@@ -19,7 +19,20 @@ export const EVENT_SCHEMAS = {
   }),
   scan_failed: z.object({ code: z.string().max(40) }),
   scan_feedback: z.object({ value: z.enum(["correct", "wrong"]), status }),
-  park_here: z.object({ status, hasLimit: z.boolean() }),
+  park_here: z.object({ status, hasLimit: z.boolean(), source: z.enum(["scan", "map"]).optional() }),
+  // parking map: counts and outcomes only. Never the search text, never coordinates (a ~150 m geohash only with location consent).
+  map_opened: z.object({}),
+  map_location: z.object({ result: z.enum(["ok", "denied"]) }),
+  map_street_checked: z.object({
+    source: z.enum(["tap", "search", "locate"]),
+    found: z.boolean(),
+    status,
+    option: z.number().int().min(0).max(4),
+  }),
+  map_time_changed: z.object({ option: z.number().int().min(0).max(4) }),
+  map_search: z.object({ outcome: z.enum(["picked", "none", "error"]), count: z.number().int().min(0).max(10) }),
+  map_legend_opened: z.object({}),
+  map_error: z.object({ kind: z.enum(["style", "data"]) }),
   spot_shared: z.object({ channel: z.enum(["google_maps", "whatsapp", "native", "copy"]) }),
   profile_updated: z.object({ fields: z.array(z.enum(["residentZone", "ev", "disabledBadge", "vehicle"])) }),
   reminder_set: z.object({
