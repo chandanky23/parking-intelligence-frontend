@@ -165,6 +165,9 @@ const en: Dict = {
     navigate: "Directions",
     noStreet: "No mapped street here. Tap closer to a street.",
     unnamed: "Street",
+    closeCard: "Close",
+    reopen: "Details",
+    creditShort: "Map © OpenFreeMap, OpenMapTiles · Data © OpenStreetMap contributors, Land Berlin",
     credit: "Map: OpenFreeMap © OpenMapTiles. Data © OpenStreetMap contributors and Land Berlin. Rules can be wrong or outdated. The sign always wins.",
   },
   spot: {

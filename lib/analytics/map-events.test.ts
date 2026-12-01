@@ -14,6 +14,12 @@ describe("map events", () => {
     expect(EVENT_SCHEMAS.map_special_bay_tapped.safeParse({ kind: "loading" }).success).toBe(false);
     expect(EVENT_SCHEMAS.map_special_bay_tapped.parse({ kind: "ev", lat: 52.5 })).toEqual({ kind: "ev" });
   });
+  it("accepts the details card events with a known way of closing only", () => {
+    for (const via of ["button", "swipe", "escape"]) expect(EVENT_SCHEMAS.map_details_closed.safeParse({ via }).success).toBe(true);
+    expect(EVENT_SCHEMAS.map_details_closed.safeParse({ via: "tap" }).success).toBe(false);
+    expect(EVENT_SCHEMAS.map_details_closed.parse({ via: "swipe", street: "Holzmarktstraße", lat: 52.5 })).toEqual({ via: "swipe" });
+    expect(EVENT_SCHEMAS.map_details_reopened.parse({ street: "x" })).toEqual({});
+  });
   it("accepts the pay explainer event and rejects unknown sources", () => {
     expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "map" }).success).toBe(true);
     expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "result" }).success).toBe(true);

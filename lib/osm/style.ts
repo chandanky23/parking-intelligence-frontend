@@ -4,7 +4,7 @@
  */
 import type { DriverProfile } from "@/lib/rules/types";
 import { decodePolyline } from "./geo";
-import { answerSides, type CellData, type SideAnswer } from "./query";
+import { answerSides, type CellData, type SideAnswer, type WayRec } from "./query";
 
 export type ParkClass = "free" | "free_assumed" | "paid" | "residents" | "ban" | "unclear" | "none";
 
@@ -36,6 +36,17 @@ export interface Feat<G> { type: "Feature"; geometry: G; properties: Record<stri
 export type Line = Feat<{ type: "LineString"; coordinates: [number, number][] }>;
 export type Pt = Feat<{ type: "Point"; coordinates: [number, number] }>;
 
+/** The lines (one per street side) of one way at a given time. Colour class in c, uncertain flag in chk, stable key in k. */
+export function wayLines(w: WayRec, at: Date, profile: DriverProfile = {}): Line[] {
+  const coords = decodePolyline(w.g).map(([la, ln]) => [ln, la] as [number, number]);
+  if (coords.length < 2) return [];
+  return answerSides(w, at, profile).map((a) => ({
+    type: "Feature",
+    geometry: { type: "LineString", coordinates: coords },
+    properties: { id: w.id, k: `${w.id}${a.side}`, d: a.side, c: classify(a), chk: a.uncertain ? 1 : 0 },
+  }));
+}
+
 /** One line per street side, with its colour class at the given time. Ways shared by several cells are drawn once. */
 export function streetFeatures(cells: CellData[], at: Date, profile: DriverProfile = {}): Line[] {
   const seen = new Set<string>();
@@ -44,15 +55,7 @@ export function streetFeatures(cells: CellData[], at: Date, profile: DriverProfi
     for (const w of c.ways) {
       if (seen.has(w.id)) continue;
       seen.add(w.id);
-      const coords = decodePolyline(w.g).map(([la, ln]) => [ln, la] as [number, number]);
-      if (coords.length < 2) continue;
-      for (const a of answerSides(w, at, profile)) {
-        out.push({
-          type: "Feature",
-          geometry: { type: "LineString", coordinates: coords },
-          properties: { id: w.id, d: a.side, c: classify(a), chk: a.uncertain ? 1 : 0 },
-        });
-      }
+      out.push(...wayLines(w, at, profile));
     }
   }
   return out;

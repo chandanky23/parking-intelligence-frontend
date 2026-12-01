@@ -32,6 +32,8 @@ export const EVENT_SCHEMAS = {
   map_time_changed: z.object({ option: z.number().int().min(0).max(4) }),
   map_search: z.object({ outcome: z.enum(["picked", "none", "error"]), count: z.number().int().min(0).max(10) }),
   map_legend_opened: z.object({}),
+  map_details_closed: z.object({ via: z.enum(["button", "swipe", "escape"]) }),
+  map_details_reopened: z.object({}),
   map_special_bay_tapped: z.object({ kind: z.enum(["disabled", "ev"]) }),
   pay_explainer_opened: z.object({ source: z.enum(["map", "result", "park"]) }),
   map_error: z.object({ kind: z.enum(["style", "data"]) }),

@@ -9,11 +9,12 @@ import { berlinToDate, localParts } from "@/lib/rules/time";
 import { profileStore, spotStore } from "@/lib/client/store";
 import { directionsUrl, geohash, getPosition } from "@/lib/client/geo";
 import { track } from "@/lib/client/track";
-import { cellsAround, cellsForView, loadCell } from "@/lib/osm/cells";
-import { distanceM } from "@/lib/osm/geo";
+import { cellsAhead, cellsAround, cellsForView, loadCell, pickEvictions } from "@/lib/osm/cells";
+import { StreetCells, WayLineCache, type StreetDiff } from "@/lib/osm/stream";
+import { distanceM, geohashCenter } from "@/lib/osm/geo";
 import { answerSides, nearestBays, nearestMachines, nearestWays, type CellData } from "@/lib/osm/query";
 import { isInformative, summarize, wayTimelines, type Segment } from "@/lib/osm/timeline";
-import { CLASS_COLOR, classify, bayFeatures, lotFeatures, machineFeatures, streetFeatures, type ParkClass } from "@/lib/osm/style";
+import { CLASS_COLOR, classify, bayFeatures, lotFeatures, machineFeatures, type Line, type ParkClass } from "@/lib/osm/style";
 import type { Verdict } from "@/lib/rules/types";
 import type { Place } from "@/lib/server/geocode";
 import { describeVerdict, requirementLabel } from "./VerdictCard";
@@ -25,6 +26,8 @@ import { PayExplainer } from "./PayExplainer";
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 const BERLIN: [number, number] = [13.405, 52.52];
 const MIN_ZOOM = 13.5;
+const MAX_CELLS = 24;
+const yieldMain = () => new Promise<void>((r) => setTimeout(r, 0));
 const LEGEND: ParkClass[] = ["free", "paid", "residents", "ban", "unclear", "none"];
 
 /** Line width (px) by zoom: thick enough to read at a glance, offset so the line sits beside the street, not on its name. */
@@ -95,6 +98,13 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const mlRef = useRef<typeof import("maplibre-gl") | null>(null);
   const store = useRef(new Map<string, CellData>());
   const missing = useRef(new Set<string>());
+  const wayLines = useRef(new WayLineCache());
+  const drawn = useRef(new StreetCells());
+  const job = useRef(0);
+  const ahead = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const selRef = useRef<{ lat: number; lng: number } | null>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  const drag = useRef<number | null>(null);
 
   const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
@@ -105,6 +115,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const [cells, setCells] = useState<CellData[]>([]);
   const [now, setNow] = useState<Date | null>(null);
   const [whenIdx, setWhenIdx] = useState(0);
+  const [detailsOpen, setDetailsOpen] = useState(true);
   const [selected, setSelected] = useState<{ lat: number; lng: number; r: number; src: "tap" | "search" | "locate" } | null>(null);
   const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
   const [locDenied, setLocDenied] = useState(false);
@@ -124,8 +135,18 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     return () => { clearTimeout(first); clearInterval(tick); };
   }, []);
 
+  /** Apply a per-cell diff to the street layer (only the changes travel to the map's worker). */
+  const applyDiff = useCallback((d: StreetDiff) => {
+    const src = mapRef.current?.getSource("streets") as GeoJSONSource | undefined;
+    if (!src || (!d.add.length && !d.update.length && !d.remove.length)) return;
+    void src.updateData({
+      remove: d.remove, add: d.add as never,
+      update: d.update.map((u) => ({ id: u.id, addOrUpdateProperties: [{ key: "c", value: u.c }, { key: "chk", value: u.chk }] })),
+    }).catch(() => {});
+  }, []);
+
   /** Make sure the cells for these hashes are loaded; returns true if any exist (i.e. we cover this area). */
-  const ensure = useCallback(async (hashes: string[]) => {
+  const ensure = useCallback(async (hashes: string[], quiet = false) => {
     const todo = hashes.filter((h) => !store.current.has(h) && !missing.current.has(h));
     const res = await Promise.allSettled(todo.map(async (h) => [h, await loadCell(h)] as const));
     let failed = false;
@@ -134,11 +155,25 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       else if (r.value[1]) store.current.set(r.value[0], r.value[1]);
       else missing.current.add(r.value[0]);
     }
-    setDataError(failed);
-    if (failed) track("map_error", { kind: "data" });
-    if (todo.length) setCells([...store.current.values()]);
+    if (!quiet) {
+      setDataError(failed);
+      if (failed) track("map_error", { kind: "data" });
+    }
+    if (todo.length) {
+      // forget the cells farthest from the view so a long session stays light
+      const c = mapRef.current?.getCenter();
+      if (c) {
+        const keep = new Set([...hashes, ...(selRef.current ? cellsAround(selRef.current.lat, selRef.current.lng) : [])]);
+        for (const g of pickEvictions([...store.current.keys()], keep, [c.lat, c.lng], MAX_CELLS)) {
+          store.current.delete(g);
+          const keys = drawn.current.dropCell(g);
+          if (keys.length) applyDiff({ add: [], update: [], remove: keys });
+        }
+      }
+      setCells([...store.current.values()]);
+    }
     return hashes.some((h) => store.current.has(h));
-  }, []);
+  }, [applyDiff]);
 
   const loadView = useCallback(async () => {
     const map = mapRef.current;
@@ -148,6 +183,13 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     if (low) return;
     const b = map.getBounds();
     setOutside(!(await ensure(cellsForView(b.getSouth(), b.getWest(), b.getNorth(), b.getEast()))));
+    // once the map has been still for a moment, load the cells just outside the view so the next pan never waits
+    clearTimeout(ahead.current);
+    ahead.current = setTimeout(() => {
+      if (map.isMoving()) return;
+      const a = map.getBounds();
+      void ensure(cellsAhead(a.getSouth(), a.getWest(), a.getNorth(), a.getEast()).slice(0, 6), true);
+    }, 700);
   }, [ensure]);
 
   /** r = how far (m) we look for a street: wider for addresses, which are often inside the building */
@@ -155,6 +197,8 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     const map = mapRef.current, ml = mlRef.current;
     if (!map || !ml) return;
     setSelected({ lat, lng, r, src });
+    selRef.current = { lat, lng };
+    setDetailsOpen(true);
     if (markerRef.current) markerRef.current.setLngLat([lng, lat]);
     else markerRef.current = new ml.Marker({ color: "#15120e" }).setLngLat([lng, lat]).addTo(map);
     setOutside(!(await ensure(cellsAround(lat, lng))));
@@ -200,7 +244,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         loaded = true;
         const m = map;
         const empty = { type: "FeatureCollection" as const, features: [] };
-        for (const id of ["streets", "lots", "machines", "bays", "you"]) m.addSource(id, { type: "geojson", data: empty });
+        for (const id of ["streets", "lots", "machines", "bays", "you"]) m.addSource(id, { type: "geojson", data: empty, ...(id === "streets" ? { promoteId: "k" } : {}) });
         const label = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
         addStreetLayers(m, label);
         for (const k of ["d", "e"] as const) { const img = bayImage(k); if (img) m.addImage(`bay-${k}`, img, { pixelRatio: 2 }); }
@@ -232,6 +276,8 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     return () => {
       disposed = true;
       clearTimeout(timeout);
+      clearTimeout(ahead.current);
+      drawn.current = new StreetCells();
       markerRef.current?.remove();
       markerRef.current = null;
       created?.remove();
@@ -243,7 +289,6 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   // ── data for the chosen time
   const at = useMemo(() => (now ? whenDate(now, whenIdx) : null), [now, whenIdx]);
   const profile = useMemo(() => (ready ? profileStore.read() : {}), [ready]);
-  const streets = useMemo(() => (at ? streetFeatures(cells, at, profile) : []), [cells, at, profile]);
   const lots = useMemo(() => lotFeatures(cells), [cells]);
   const machines = useMemo(() => machineFeatures(cells), [cells]);
   const bays = useMemo(() => bayFeatures(cells), [cells]);
@@ -252,11 +297,42 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     const m = mapRef.current;
     if (!m || !ready) return;
     const set = (id: string, features: unknown[]) => (m.getSource(id) as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features } as never);
-    set("streets", streets);
     set("lots", lots);
     set("machines", machines);
     set("bays", bays);
-  }, [ready, streets, lots, machines, bays]);
+  }, [ready, lots, machines, bays]);
+
+  // the street lines: evaluate cell by cell in small slices (never one long task), and only send what changed
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready || !at) return;
+    const me = ++job.current;
+    const stale = () => job.current !== me || mapRef.current !== m;
+    (async () => {
+      const c = m.getCenter();
+      const order = [...store.current.keys()].sort((a, b) => {
+        const d = (h: string) => { const [la, ln] = geohashCenter(h); return (la - c.lat) ** 2 + (ln - c.lng) ** 2; };
+        return d(a) - d(b);
+      });
+      for (const h of order) {
+        const cell = store.current.get(h);
+        if (!cell) continue;
+        const lines: Line[] = [];
+        let t0 = performance.now();
+        for (const w of cell.ways) {
+          lines.push(...wayLines.current.get(w, at, profile));
+          if (performance.now() - t0 > 6) {
+            await yieldMain();
+            if (stale()) return;
+            t0 = performance.now();
+          }
+        }
+        while (m.isMoving()) { await new Promise<void>((r) => m.once("moveend", () => r())); if (stale()) return; }
+        if (stale()) return;
+        if (store.current.has(h)) applyDiff(drawn.current.diffCell(h, lines));
+      }
+    })();
+  }, [ready, cells, at, profile, applyDiff]);
 
   useEffect(() => {
     const m = mapRef.current;
@@ -371,6 +447,34 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     setParkFor({ verdict, lat: here.lat, lng: here.lng });
   };
 
+  // ── details card: close (button, swipe down on the header, Escape) and reopen
+  const showCard = !panel || detailsOpen;
+  const closeCard = useCallback((via: "button" | "swipe" | "escape") => { setDetailsOpen(false); track("map_details_closed", { via }); }, []);
+  const reopenCard = () => { setDetailsOpen(true); track("map_details_reopened", {}); };
+  useEffect(() => {
+    if (!panel || !detailsOpen || parkFor) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || (e.target as HTMLElement | null)?.closest?.("input, textarea")) return;
+      closeCard("escape");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panel, detailsOpen, parkFor, closeCard]);
+  const dragStart = (e: React.TouchEvent) => { drag.current = e.touches[0].clientY; sheet.current?.setAttribute("data-drag", "1"); };
+  const dragMove = (e: React.TouchEvent) => {
+    if (drag.current === null || !sheet.current) return;
+    sheet.current.style.transform = `translate3d(0, ${Math.max(0, e.touches[0].clientY - drag.current)}px, 0)`;
+  };
+  const dragEnd = (e: React.TouchEvent) => {
+    const start = drag.current;
+    drag.current = null;
+    const el = sheet.current;
+    if (!el || start === null) return;
+    el.removeAttribute("data-drag");
+    el.style.transform = "";
+    if (e.changedTouches[0].clientY - start > 60) closeCard("swipe");
+  };
+
   const T = tv.verdict;
   const swatch = (c: ParkClass) => (
     <span className="swatch" data-dash={c === "free_assumed" || c === "unclear" || c === "none" ? 1 : 0} style={{ ["--c" as string]: CLASS_COLOR[c] }} aria-hidden />
@@ -444,7 +548,14 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         </div>
       )}
 
-      <div className="map-sheet">
+      <div className="map-sheet" ref={sheet} data-open={showCard} inert={!showCard} role="region" aria-label={t.reopen}>
+        {panel && (
+          <div className="map-sheet-head" onTouchStart={dragStart} onTouchMove={dragMove} onTouchEnd={dragEnd} onTouchCancel={dragEnd}>
+            <span className="map-sheet-grip" aria-hidden />
+            <button type="button" className="map-sheet-x" aria-label={t.closeCard} onClick={() => closeCard("button")}><Icon.Close size={18} /></button>
+          </div>
+        )}
+        <div className="map-sheet-body">
         {zoomedOut && <p className="small">{t.zoomIn}</p>}
         {outside && !zoomedOut && <p className="small">{t.outside}</p>}
         {dataError && (
@@ -568,7 +679,18 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
           </div>
         )}
         <p className="small" style={{ color: "var(--muted)", margin: "10px 0 0" }}>{t.credit}</p>
+        </div>
       </div>
+
+      {panel && !detailsOpen && (
+        <>
+          <button type="button" className="map-reopen" onClick={reopenCard} aria-label={`${t.reopen}${panel.streets[0]?.name ? ` · ${panel.streets[0].name}` : ""}`}>
+            <Icon.Chevron size={18} />
+            <span>{t.reopen}{panel.streets[0]?.name ? ` · ${panel.streets[0].name}` : ""}</span>
+          </button>
+          <p className="map-credit">{t.creditShort}</p>
+        </>
+      )}
 
       {parkFor && (
         <ParkSheet

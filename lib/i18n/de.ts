@@ -163,6 +163,9 @@ const de = {
     navigate: "Route",
     noStreet: "Hier ist keine erfasste Straße. Tippe näher an eine Straße.",
     unnamed: "Straße",
+    closeCard: "Schließen",
+    reopen: "Details",
+    creditShort: "Karte © OpenFreeMap, OpenMapTiles · Daten © OpenStreetMap-Mitwirkende, Land Berlin",
     credit: "Karte: OpenFreeMap © OpenMapTiles. Daten © OpenStreetMap-Mitwirkende und Land Berlin. Regeln können falsch oder veraltet sein. Das Schild gilt immer.",
   },
   spot: {
