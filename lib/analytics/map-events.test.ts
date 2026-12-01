@@ -8,6 +8,12 @@ describe("map events", () => {
     expect(EVENT_SCHEMAS.map_search.safeParse({ outcome: "picked", count: 5 }).success).toBe(true);
     expect(EVENT_SCHEMAS.park_here.safeParse({ status: "allowed", hasLimit: false, source: "map" }).success).toBe(true);
   });
+  it("accepts the special bay event with a known kind only", () => {
+    expect(EVENT_SCHEMAS.map_special_bay_tapped.safeParse({ kind: "disabled" }).success).toBe(true);
+    expect(EVENT_SCHEMAS.map_special_bay_tapped.safeParse({ kind: "ev" }).success).toBe(true);
+    expect(EVENT_SCHEMAS.map_special_bay_tapped.safeParse({ kind: "loading" }).success).toBe(false);
+    expect(EVENT_SCHEMAS.map_special_bay_tapped.parse({ kind: "ev", lat: 52.5 })).toEqual({ kind: "ev" });
+  });
   it("accepts the pay explainer event and rejects unknown sources", () => {
     expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "map" }).success).toBe(true);
     expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "result" }).success).toBe(true);

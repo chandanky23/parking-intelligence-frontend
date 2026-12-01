@@ -11,7 +11,9 @@ export interface SideRec { d: "l" | "r"; t: string; o?: string; z?: string; oz?:
 export interface WayRec { id: string; n?: string; g: string; s: SideRec[] }
 export interface LotRec { id: string; k: string; t: string; n?: string; c?: number; h?: string; z?: string; g: string; r: Regulation[]; u?: string[] }
 export interface MachRec { id: string; p: [number, number]; pay?: string[] }
-export interface CellData { ways: WayRec[]; lots: LotRec[]; machines: MachRec[] }
+/** k d = disabled bay, e = EV charging; p position [lat, lng]; c number of spaces when tagged */
+export interface BayRec { id: string; k: "d" | "e"; p: [number, number]; c?: number }
+export interface CellData { ways: WayRec[]; lots: LotRec[]; machines: MachRec[]; bays?: BayRec[] }
 
 export interface NearWay { way: WayRec; distM: number; /** which side of the street the point is on, if clear */ side: "l" | "r" | null }
 
@@ -88,4 +90,17 @@ export function nearestMachines(cells: CellData[], lat: number, lng: number, n =
     list.push({ m, distM: distanceM(lat, lng, m.p[0], m.p[1]) });
   }
   return list.sort((a, b) => a.distM - b.distM).slice(0, n);
+}
+
+/** Special bays within maxM metres of a point, nearest first. */
+export function nearestBays(cells: CellData[], lat: number, lng: number, maxM = 25): { bay: BayRec; distM: number }[] {
+  const seen = new Set<string>();
+  const list: { bay: BayRec; distM: number }[] = [];
+  for (const c of cells) for (const bay of c.bays ?? []) {
+    if (seen.has(bay.id)) continue;
+    seen.add(bay.id);
+    const distM = distanceM(lat, lng, bay.p[0], bay.p[1]);
+    if (distM <= maxM) list.push({ bay, distM });
+  }
+  return list.sort((a, b) => a.distM - b.distM);
 }

@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
 import zlib from "node:zlib";
+import { convertBay } from "../../lib/osm/bays";
 import { convertLot, convertWay, type LotInfo, type SideInfo } from "../../lib/osm/convert";
 import { distanceM, encodePolyline, geohashEncode, pointInMultiPolygon, ringBounds } from "../../lib/osm/geo";
 import { DAY_LIST, mergeIntervals, toWindows, type Interval } from "../../lib/osm/hours";
@@ -48,6 +49,7 @@ function cellsOf(points: [number, number][]): Set<string> {
 type WayRec = { id: string; n?: string; g: string; s: Record<string, unknown>[] };
 type LotRec = { id: string; k: string; t: string; n?: string; c?: number; h?: string; z?: string; g: string; r: Regulation[]; u?: string[] };
 type MachRec = { id: string; p: [number, number]; pay?: string[] };
+type BayRec = { id: string; k: "d" | "e"; p: [number, number]; c?: number };
 type Bay = { rec: LotRec; pts: [number, number][]; info: LotInfo; c: [number, number]; used: boolean };
 type Pending = { id: string; info: ReturnType<typeof convertWay>; pts: [number, number][]; official?: Zone };
 const centroid = (pts: [number, number][]): [number, number] => [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
@@ -65,14 +67,15 @@ async function main() {
 
   const pending: Pending[] = [];
   const bays: Bay[] = [];
-  const cells = new Map<string, { ways: WayRec[]; lots: LotRec[]; machines: MachRec[] }>();
-  const cell = (k: string) => cells.get(k) ?? (cells.set(k, { ways: [], lots: [], machines: [] }), cells.get(k)!);
+  const cells = new Map<string, { ways: WayRec[]; lots: LotRec[]; machines: MachRec[]; bays: BayRec[] }>()
+  const bayRecs: { rec: BayRec; station: boolean }[] = [];
+  const cell = (k: string) => cells.get(k) ?? (cells.set(k, { ways: [], lots: [], machines: [], bays: [] }), cells.get(k)!);
 
   const st = {
     features: 0, ways: 0, waysSkippedLegacy: 0, waysNoSides: 0, sides: 0, sidesByType: new Map<string, number>(),
     sidesNone: 0, sidesBan: 0, sidesSeparate: 0, baySides: 0, baysLoose: 0, officialOverrides: 0, officialAdded: 0, freeInZone: 0, sidesConflict: 0, sidesWithRules: 0, sidesPaid: 0, paidTimed: 0, paidAlways: 0, sidesWithZoneTag: 0,
     sidesUnsure: 0, unsure: new Map<string, number>(),
-    lots: new Map<string, number>(), lotsUnsure: 0, machines: 0,
+    lots: new Map<string, number>(), lotsUnsure: 0, machines: 0, bays: new Map<string, number>(), baysNearStation: 0,
     waysInZone: 0, waysInZoneWithFee: 0, zoneTagMatchesLocation: 0, zoneTagChecked: 0, zoneTagUnknown: 0,
     hoursMatch: 0, hoursMismatch: 0, hoursAlways: 0, mismatchPairs: new Map<string, number>(),
   };
@@ -86,6 +89,23 @@ async function main() {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const f = JSON.parse(line) as { id: string; geometry: { type: string; coordinates: any }; properties: Record<string, string> };
     const p = f.properties, g = f.geometry;
+
+    // ── special bays (disabled, EV charging). Closed ways are exported twice (line + area): keep the area only.
+    if (p.amenity === "parking" || p.amenity === "parking_space" || p.amenity === "charging_station") {
+      const closed = g.type === "LineString" && g.coordinates.length > 3 && g.coordinates[0][0] === g.coordinates.at(-1)[0] && g.coordinates[0][1] === g.coordinates.at(-1)[1];
+      const found = closed ? [] : convertBay(p);
+      if (found.length) {
+        let at: [number, number] | null = null;
+        if (g.type === "Point") at = [g.coordinates[1], g.coordinates[0]];
+        else if (g.type === "LineString") at = centroid(latlng(g.coordinates));
+        else if (g.type === "Polygon") at = centroid(latlng(g.coordinates[0]));
+        else if (g.type === "MultiPolygon") at = centroid(latlng(g.coordinates[0][0]));
+        if (at) {
+          const pos: [number, number] = [Math.round(at[0] * 1e5) / 1e5, Math.round(at[1] * 1e5) / 1e5];
+          for (const b of found) bayRecs.push({ rec: { id: found.length > 1 ? `${f.id}${b.kind[0]}` : f.id, k: b.kind === "disabled" ? "d" : "e", p: pos, ...(b.count ? { c: b.count } : {}) }, station: p.amenity === "charging_station" });
+        }
+      }
+    }
 
     // ── ticket machines
     if (p.vending === "parking_tickets" && g.type === "Point") {
@@ -124,6 +144,14 @@ async function main() {
       const official = zones.find((z) => m[1] >= z.bounds[0] && m[1] <= z.bounds[2] && m[0] >= z.bounds[1] && m[0] <= z.bounds[3] && pointInMultiPolygon(m[1], m[0], z.polys));
       pending.push({ id: f.id, info, pts, official });
     }
+  }
+
+  // special bays: an EV bay right next to a charging station is the same place, keep the station only
+  const stations = bayRecs.filter((b) => b.station).map((b) => b.rec.p);
+  for (const { rec, station } of bayRecs) {
+    if (!station && rec.k === "e" && stations.some((s) => Math.abs(s[0] - rec.p[0]) < 0.0002 && Math.abs(s[1] - rec.p[1]) < 0.0003 && distanceM(s[0], s[1], rec.p[0], rec.p[1]) <= 12)) { st.baysNearStation++; continue; }
+    inc(st.bays, rec.k === "d" ? "disabled" : "ev");
+    cell(geohashEncode(rec.p[0], rec.p[1], PRECISION)).bays.push(rec);
   }
 
   // ── 1. attach separately mapped bays to the street side they belong to (nearest street within 20 m, side by direction)
@@ -232,7 +260,7 @@ async function main() {
   const built = new Date().toISOString().slice(0, 10);
   const sizes: { raw: number; gz: number; br: number; name: string }[] = [];
   for (const [name, c] of cells) {
-    const json = JSON.stringify({ v: 1, cell: name, ways: c.ways, lots: c.lots, machines: c.machines });
+    const json = JSON.stringify({ v: 1, cell: name, ways: c.ways, lots: c.lots, machines: c.machines, ...(c.bays.length ? { bays: c.bays } : {}) });
     fs.writeFileSync(path.join(OUT, "cells", `${name}.json`), json);
     const buf = Buffer.from(json);
     sizes.push({ name, raw: buf.length, gz: zlib.gzipSync(buf, { level: 9 }).length, br: zlib.brotliCompressSync(buf).length });
@@ -253,6 +281,7 @@ async function main() {
   for (const [k, n] of top(st.unsure)) console.log(`    ${String(n).padStart(5)}  ${k}`);
   console.log(`car parks / garages / bays: ${JSON.stringify(Object.fromEntries(top(st.lots, 10)))} (unreadable tags: ${st.lotsUnsure})`);
   console.log(`ticket machines: ${st.machines}`);
+  console.log(`special bays: ${JSON.stringify(Object.fromEntries(st.bays))} (EV bays dropped because a charging station is within 12 m: ${st.baysNearStation})`);
   console.log("\n── cross-check with Berlin's official parking zones ──");
   console.log(`segments inside an official zone: ${st.waysInZone} (of which OSM says paid: ${st.waysInZoneWithFee})`);
   console.log(`OSM zone number matches the official zone at that location: ${pct(st.zoneTagMatchesLocation, st.zoneTagChecked)} (zone numbers unknown to official list: ${st.zoneTagUnknown})`);

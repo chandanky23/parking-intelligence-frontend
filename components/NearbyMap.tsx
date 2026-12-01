@@ -11,13 +11,14 @@ import { directionsUrl, geohash, getPosition } from "@/lib/client/geo";
 import { track } from "@/lib/client/track";
 import { cellsAround, cellsForView, loadCell } from "@/lib/osm/cells";
 import { distanceM } from "@/lib/osm/geo";
-import { answerSides, nearestMachines, nearestWays, type CellData } from "@/lib/osm/query";
+import { answerSides, nearestBays, nearestMachines, nearestWays, type CellData } from "@/lib/osm/query";
 import { isInformative, summarize, wayTimelines, type Segment } from "@/lib/osm/timeline";
-import { CLASS_COLOR, classify, lotFeatures, machineFeatures, streetFeatures, type ParkClass } from "@/lib/osm/style";
+import { CLASS_COLOR, classify, bayFeatures, lotFeatures, machineFeatures, streetFeatures, type ParkClass } from "@/lib/osm/style";
 import type { Verdict } from "@/lib/rules/types";
 import type { Place } from "@/lib/server/geocode";
 import { describeVerdict, requirementLabel } from "./VerdictCard";
 import { ParkSheet } from "./ParkSheet";
+import { BAY_ICON } from "@/lib/osm/bay-icons";
 import { Icon } from "./Icon";
 import { PayExplainer } from "./PayExplainer";
 
@@ -47,6 +48,22 @@ function addStreetLayers(map: MLMap, before?: string) {
   }
 }
 
+/** The round marker (coloured disc, white ring, white symbol) as an image for the map. 28 px at 2x. */
+function bayImage(kind: "d" | "e"): ImageData | null {
+  const px = 56, c = document.createElement("canvas");
+  c.width = c.height = px;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  const ic = BAY_ICON[kind];
+  g.beginPath(); g.arc(px / 2, px / 2, px / 2 - 1, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill();
+  g.beginPath(); g.arc(px / 2, px / 2, px / 2 - 4, 0, Math.PI * 2); g.fillStyle = ic.color; g.fill();
+  g.translate(px / 2 - 15, px / 2 - 15); g.scale(30 / 24, 30 / 24);
+  g.fillStyle = "#fff"; g.strokeStyle = "#fff"; g.lineWidth = 2.2; g.lineCap = "round"; g.lineJoin = "round";
+  g.fill(new Path2D(ic.fill));
+  if (ic.line) g.stroke(new Path2D(ic.line));
+  return g.getImageData(0, 0, px, px);
+}
+
 const whenDate = (now: Date, i: number) =>
   i === 0 ? now : i < 4 ? new Date(now.getTime() + [0, 60, 120, 240][i] * 60_000) : berlinToDate(localParts(new Date(now.getTime() + 864e5)).date, "09:00");
 
@@ -56,6 +73,18 @@ const eurText = (eur: number[] | undefined, lang: Locale) => {
   const lo = Math.min(...eur), hi = Math.max(...eur);
   return lo === hi ? f(lo) : `${f(lo)}–${f(hi)}`;
 };
+
+/** The round disabled / EV symbol, same drawing as on the map. */
+function BaySymbol({ kind, size }: { kind: "d" | "e"; size: number }) {
+  const ic = BAY_ICON[kind];
+  return (
+    <svg className="bay-sym" width={size} height={size} viewBox="-3 -3 30 30" aria-hidden>
+      <circle cx="12" cy="12" r="14" fill={ic.color} stroke="#fff" strokeWidth="2" />
+      <path d={ic.fill} fill="#fff" />
+      {ic.line && <path d={ic.line} fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />}
+    </svg>
+  );
+}
 
 interface Props { lang: Locale; t: Dict["nearby"]; tv: Pick<Dict, "verdict" | "req" | "park" | "remind" | "install">; back: string }
 
@@ -80,6 +109,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const [you, setYou] = useState<{ lat: number; lng: number } | null>(null);
   const [locDenied, setLocDenied] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
+  const [showBays, setShowBays] = useState(true);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Place[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -170,9 +200,13 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         loaded = true;
         const m = map;
         const empty = { type: "FeatureCollection" as const, features: [] };
-        for (const id of ["streets", "lots", "machines", "you"]) m.addSource(id, { type: "geojson", data: empty });
+        for (const id of ["streets", "lots", "machines", "bays", "you"]) m.addSource(id, { type: "geojson", data: empty });
         const label = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
         addStreetLayers(m, label);
+        for (const k of ["d", "e"] as const) { const img = bayImage(k); if (img) m.addImage(`bay-${k}`, img, { pixelRatio: 2 }); }
+        // special bays sit under the P and machine markers; the invisible circle gives a 32 px tap target
+        m.addLayer({ id: "bays", type: "symbol", source: "bays", minzoom: 17, layout: { "icon-image": ["concat", "bay-", ["get", "k"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 17, 0.8, 20, 1.1], "icon-allow-overlap": true, "icon-ignore-placement": true } });
+        m.addLayer({ id: "bays-hit", type: "circle", source: "bays", minzoom: 17, paint: { "circle-radius": 16, "circle-opacity": 0 } });
         m.addLayer({ id: "machines", type: "circle", source: "machines", minzoom: 16, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 16, 5, 19, 9], "circle-color": "#0f766e", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
         m.addLayer({ id: "lots", type: "circle", source: "lots", minzoom: 14, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14, 8, 18, 14], "circle-color": "#1d4ed8", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
         m.addLayer({ id: "lots-p", type: "symbol", source: "lots", minzoom: 14, layout: { "text-field": "P", "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 14, 11, 18, 17], "text-allow-overlap": true }, paint: { "text-color": "#fff" } });
@@ -186,7 +220,14 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         void locate(false);
       });
       map.on("moveend", () => void loadView());
-      map.on("click", (e) => void place(e.lngLat.lat, e.lngLat.lng));
+      map.on("click", (e) => {
+        const hit = map.getLayer("bays-hit") ? map.queryRenderedFeatures(e.point, { layers: ["bays-hit"] })[0] : undefined;
+        if (hit?.geometry.type === "Point") {
+          const [lng, lat] = hit.geometry.coordinates as [number, number];
+          track("map_special_bay_tapped", { kind: hit.properties?.k === "e" ? "ev" : "disabled" });
+          void place(lat, lng);
+        } else void place(e.lngLat.lat, e.lngLat.lng);
+      });
     })();
     return () => {
       disposed = true;
@@ -205,6 +246,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const streets = useMemo(() => (at ? streetFeatures(cells, at, profile) : []), [cells, at, profile]);
   const lots = useMemo(() => lotFeatures(cells), [cells]);
   const machines = useMemo(() => machineFeatures(cells), [cells]);
+  const bays = useMemo(() => bayFeatures(cells), [cells]);
 
   useEffect(() => {
     const m = mapRef.current;
@@ -213,7 +255,14 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     set("streets", streets);
     set("lots", lots);
     set("machines", machines);
-  }, [ready, streets, lots, machines]);
+    set("bays", bays);
+  }, [ready, streets, lots, machines, bays]);
+
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    for (const id of ["bays", "bays-hit"]) m.setLayoutProperty(id, "visibility", showBays ? "visible" : "none");
+  }, [ready, showBays]);
 
   useEffect(() => {
     const m = mapRef.current;
@@ -288,8 +337,9 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         nowSides: Object.fromEntries(answerSides(n.way, now ?? at, profile).map((a) => [a.side, a.verdict])) as Record<string, Verdict | null>,
       })),
       machine, garages,
+      bay: showBays ? nearestBays(cells, selected.lat, selected.lng, 25)[0]?.bay : undefined,
     };
-  }, [selected, cells, at, now, profile, lots]);
+  }, [selected, cells, at, now, profile, lots, showBays]);
 
   // 24 h strips for the shown streets: Berlin day of the chosen time, both sides at once
   const dayISO = at ? localParts(at).date : null;
@@ -365,6 +415,9 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
               🚗 {t.myCar}
             </button>
           )}
+          <button className="pill pill--bays" aria-pressed={showBays} onClick={() => setShowBays((v) => !v)}>
+            <BaySymbol kind="d" size={14} /> {t.baysChip}
+          </button>
           {t.when.map((label, i) => (
             <button key={label} className="pill" aria-pressed={whenIdx === i} onClick={() => { setWhenIdx(i); track("map_time_changed", { option: i }); }}>{label}</button>
           ))}
@@ -377,6 +430,8 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
           <ul>
             {LEGEND.map((c) => <li key={c}>{swatch(c)}{t.legend[c]}</li>)}
             <li><span className="swatch swatch--check" aria-hidden />{t.legendCheck}</li>
+            <li><BaySymbol kind="d" size={16} />{t.legendDisabled}</li>
+            <li><BaySymbol kind="e" size={16} />{t.legendEv}</li>
           </ul>
         )}
       </div>
@@ -399,6 +454,18 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
 
         {panel && at && (
           <div className="stack" style={{ gap: 12 }}>
+            {panel.bay && (
+              <div className="small row" style={{ gap: 8 }}>
+                <BaySymbol kind={panel.bay.k} size={18} />
+                <span className="grow">
+                  {[
+                    panel.bay.k === "d" ? t.bayDisabled : t.bayEv,
+                    panel.bay.c && panel.bay.c > 1 ? fmt(t.spaces, { n: panel.bay.c }) : null,
+                    panel.bay.k === "d" ? t.bayDisabledNote : null,
+                  ].filter(Boolean).join(" · ")}
+                </span>
+              </div>
+            )}
             {panel.streets.length === 0 && <p className="small">{t.noStreet}</p>}
             {panel.streets.map((s, i) => (
               <section key={i} className="stack" style={{ gap: 8 }}>

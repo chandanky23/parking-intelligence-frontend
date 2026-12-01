@@ -82,3 +82,15 @@ export function machineFeatures(cells: CellData[]): Pt[] {
   }
   return out;
 }
+
+/** Disabled / EV bays as points for one map layer. k = "d" | "e", c = number of spaces (0 when not tagged). */
+export function bayFeatures(cells: CellData[]): Pt[] {
+  const seen = new Set<string>();
+  const out: Pt[] = [];
+  for (const c of cells) for (const b of c.bays ?? []) {
+    if (seen.has(b.id)) continue;
+    seen.add(b.id);
+    out.push({ type: "Feature", geometry: { type: "Point", coordinates: [b.p[1], b.p[0]] }, properties: { id: b.id, k: b.k, c: b.c ?? 0 } });
+  }
+  return out;
+}
