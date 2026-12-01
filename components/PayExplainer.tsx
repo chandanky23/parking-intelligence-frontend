@@ -4,7 +4,7 @@ import { PAY } from "@/lib/content/pay";
 import { track } from "@/lib/client/track";
 
 /** Collapsed "How do I pay?" disclosure. `machine` is the existing "Ticket machine N m away" text, when known. */
-export function PayExplainer({ lang, source, machine }: { lang: Locale; source: "map" | "result"; machine?: string | null }) {
+export function PayExplainer({ lang, source, machine }: { lang: Locale; source: "map" | "result" | "park"; machine?: string | null }) {
   const c = PAY[lang];
   return (
     <details className="pay" onToggle={(e) => { if (e.currentTarget.open) track("pay_explainer_opened", { source }); }}>
@@ -13,7 +13,7 @@ export function PayExplainer({ lang, source, machine }: { lang: Locale; source: 
         {c.steps.map((s) => <li key={s}>{s}</li>)}
         {machine && <li>{machine}</li>}
       </ol>
-      <p className="small pay-src">{c.source}</p>
+      <p className="small pay-src"><a href={c.sourceUrl} target="_blank" rel="noopener noreferrer">{c.source}</a></p>
     </details>
   );
 }

@@ -8,6 +8,7 @@ import { track } from "@/lib/client/track";
 import type { Verdict } from "@/lib/rules/types";
 import { Icon } from "./Icon";
 import { ReminderPanel } from "./ReminderPanel";
+import { PayExplainer } from "./PayExplainer";
 
 /** "I'll park here": locate → save spot on device → share via Google Maps / WhatsApp / native / copy. */
 export function ParkSheet({
@@ -88,6 +89,7 @@ export function ParkSheet({
             t={{ remind: dict.remind, verdict: dict.verdict, install: dict.install }}
           />
         )}
+        {spot && verdict.requirements.some((q) => q.type === "ticket") && <PayExplainer lang={lang} source="park" />}
         {spot && (
           <div className="stack" style={{ gap: 10 }}>
             <a className="btn btn--primary" href={googleMapsUrl(spot.lat, spot.lng)} target="_blank" rel="noopener"

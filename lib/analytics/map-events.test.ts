@@ -17,6 +17,7 @@ describe("map events", () => {
   it("accepts the pay explainer event and rejects unknown sources", () => {
     expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "map" }).success).toBe(true);
     expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "result" }).success).toBe(true);
+    expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "park" }).success).toBe(true);
     expect(EVENT_SCHEMAS.pay_explainer_opened.safeParse({ source: "other" }).success).toBe(false);
   });
   it("reject out-of-range values and drop anything extra (no search text or coordinates can slip in)", () => {

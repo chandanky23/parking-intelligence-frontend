@@ -18,6 +18,7 @@ export interface PayContent {
   title: string;
   steps: string[];
   source: string;
+  sourceUrl: string;
 }
 
 export const PAY: Record<Locale, PayContent> = {
@@ -30,6 +31,7 @@ export const PAY: Record<Locale, PayContent> = {
       "Per App bezahlt: Du musst keinen Parkschein auslegen.",
     ],
     source: "Quelle: berlin.de",
+    sourceUrl: "https://www.berlin.de/ba-fk/parken",
   },
   en: {
     title: "How do I pay?",
@@ -40,5 +42,6 @@ export const PAY: Record<Locale, PayContent> = {
       "Paid by app: you do not need to display a ticket.",
     ],
     source: "Source: berlin.de",
+    sourceUrl: "https://www.berlin.de/ba-fk/parken",
   },
 };
