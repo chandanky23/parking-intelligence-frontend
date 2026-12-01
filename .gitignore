@@ -49,3 +49,6 @@ next-env.d.ts
 /eval/real/*.png
 /eval/real/*.heic
 /eval/real/*.webp
+
+# OSM pipeline raw data and generated output
+/data/

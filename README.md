@@ -24,6 +24,11 @@ Without Supabase the app still works: results live in the tab, rate limits are i
 ## Deploy (Vercel)
 Import the folder as a project (framework: Next.js), set env vars from `.env.example`, function region `fra1`.
 
+## Nearby parking data (Berlin)
+`npm run osm:build` (needs `brew install osmium-tool`) downloads Berlin from Geofabrik, merges Berlin's official parking-zone data
+(WFS, dl-de/zero-2.0) and writes static map cells to `data/out/` (not committed). `npm run osm:try` asks "can I park here?" for sample places.
+Data: © OpenStreetMap contributors (ODbL; derived data files must stay open under the same licence).
+
 ## Cost cap (scan limits)
 Four counters protect the AI bill; defaults need no configuration and can be overridden with env vars:
 `IP_PER_MINUTE_LIMIT` (6), `IP_DAILY_LIMIT` (60), `DAILY_SCAN_LIMIT` (20 per user/visitor), `GLOBAL_DAILY_LIMIT` (500, everyone together).

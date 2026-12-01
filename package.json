@@ -9,7 +9,9 @@
     "lint": "eslint",
     "test": "vitest run",
     "eval:make": "tsx scripts/eval/make-synthetic.tsx",
-    "eval": "tsx --conditions=react-server --env-file=.env.local scripts/eval/run.ts"
+    "eval": "tsx --conditions=react-server --env-file=.env.local scripts/eval/run.ts",
+    "osm:build": "bash scripts/osm/fetch.sh",
+    "osm:try": "tsx scripts/osm/try.ts"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
