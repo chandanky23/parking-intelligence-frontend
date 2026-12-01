@@ -2,8 +2,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { readSign, ReadError } from "@/lib/ai/read-sign";
 import { evaluate } from "@/lib/rules/evaluate";
-import { consumeScan } from "@/lib/server/ratelimit";
-import { dailyVisitorHash } from "@/lib/server/identity";
+import { guard } from "@/lib/server/limits";
 import { currentUserId, userClient } from "@/lib/supabase/server";
 import { apiError } from "@/lib/server/http";
 import { sanitizeReading } from "@/lib/signs/verified";
@@ -35,8 +34,11 @@ export async function POST(req: Request) {
   const mimeType = meta.slice(5, meta.indexOf(";"));
 
   const userId = await currentUserId();
-  const remaining = await consumeScan(userId ?? `v:${dailyVisitorHash(req)}`);
-  if (remaining < 0) return apiError("rate_limited", 429);
+  const limit = await guard(req, userId);
+  if (!limit.ok) {
+    return apiError(limit.block === "capacity" ? "capacity" : limit.block === "ip_minute" ? "too_fast" : "rate_limited", 429);
+  }
+  const remaining = limit.remaining;
 
   let reading, model: string;
   try {

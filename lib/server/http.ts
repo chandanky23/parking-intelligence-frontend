@@ -4,6 +4,8 @@ export type ApiErrorCode =
   | "invalid_image"
   | "too_large"
   | "rate_limited"
+  | "too_fast"
+  | "capacity"
   | "ai_unavailable"
   | "ai_busy"
   | "ai_bad_output"

@@ -221,7 +221,7 @@ export function Scanner({ lang, t }: Props) {
             <p style={{ margin: 0 }}>{t.errors[error] ?? t.errors.server_error}</p>
             <div className="row" style={{ gap: 10 }}>
               <button className="btn btn--soft btn--light grow" onClick={retake}>{t.scan.retake}</button>
-              {error !== "rate_limited" && (
+              {error !== "rate_limited" && error !== "capacity" && (
                 <button className="btn btn--primary grow" style={{ background: "#fff", color: "var(--ink)", width: "auto" }} onClick={analyze}>
                   {t.errors.retry}
                 </button>

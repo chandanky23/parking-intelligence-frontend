@@ -24,6 +24,14 @@ Without Supabase the app still works: results live in the tab, rate limits are i
 ## Deploy (Vercel)
 Import the folder as a project (framework: Next.js), set env vars from `.env.example`, function region `fra1`.
 
+## Cost cap (scan limits)
+Four counters protect the AI bill; defaults need no configuration and can be overridden with env vars:
+`IP_PER_MINUTE_LIMIT` (6), `IP_DAILY_LIMIT` (60), `DAILY_SCAN_LIMIT` (20 per user/visitor), `GLOBAL_DAILY_LIMIT` (500, everyone together).
+Measured cost per scan on the paid tier is about 0.16 US cents on the fast model (2,365 input + 343 output tokens at
+$0.30 / $2.50 per million; prices from third-party listings, verify on Google's pricing page); the strong model is ~4x and
+is only used for unsure readings. 500 scans/day is therefore roughly $1.3/day worst case. Blocks show up as
+`scan_failed` events (`too_fast`, `rate_limited`, `capacity`) and `[limits]` lines in the Vercel logs.
+
 ## Statistics (owner only)
 Supabase Dashboard → SQL editor: `select * from analytics.daily;` (also `analytics.verdict_mix`, `top_signs`, `scan_errors`,
 `consent_rates`, `devices`, `scan_quality`).

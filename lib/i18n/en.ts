@@ -239,6 +239,8 @@ const en: Dict = {
     invalid_image: "We couldn't read that photo. Try a different image.",
     too_large: "The photo is too large.",
     rate_limited: "Daily limit reached. Come back tomorrow.",
+    too_fast: "Not so fast. Please wait a moment and try again.",
+    capacity: "All free scans for today are used up. Come back tomorrow.",
     ai_busy: "It's busy right now. Please try again in a minute.",
     ai_unavailable: "The AI is unavailable right now. Please try again in a moment.",
     ai_bad_output: "The AI answer was incomplete. Please try again.",

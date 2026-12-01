@@ -237,6 +237,8 @@ const de = {
     invalid_image: "Das Foto konnte nicht gelesen werden. Versuche ein anderes Bild.",
     too_large: "Das Foto ist zu groß.",
     rate_limited: "Tageslimit erreicht. Morgen geht's weiter.",
+    too_fast: "Nicht so schnell. Bitte kurz warten und dann noch einmal versuchen.",
+    capacity: "Heute sind alle kostenlosen Scans aufgebraucht. Morgen geht es weiter.",
     ai_busy: "Gerade ist viel los. Bitte in einer Minute noch einmal versuchen.",
     ai_unavailable: "Die KI ist gerade nicht erreichbar. Bitte gleich nochmal versuchen.",
     ai_bad_output: "Die KI-Antwort war unvollständig. Bitte nochmal versuchen.",
