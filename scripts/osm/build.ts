@@ -214,7 +214,12 @@ async function main() {
       const sched = off?.schedule && !off.schedule.unsure.length ? off.schedule : null;
       if (off && sched && PARK.has(type)) {
         const paid = regs.find((r) => r.kind === "paid");
-        const officialWindows = toWindows(sched.days, true);
+        const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+        const officialWindows: TimeWindow[] = [
+          ...toWindows(sched.days, true),
+          // "Advents-Sa 9-17 Uhr": longer Saturday hours, only on Saturdays in Advent
+          ...(sched.advent ? [{ days: ["sa"], from: hhmm(sched.advent[0]), to: hhmm(sched.advent[1]), excludeHolidays: true, adventOnly: true } as TimeWindow] : []),
+        ];
         if (paid) {
           const same = !!paid.when && sameAll(windowsToDays(paid.when as TimeWindow[]), sched.days);
           if (same) st.hoursMatch++;

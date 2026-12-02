@@ -3,7 +3,7 @@
  * Given what the sign says (regulations), a moment in time and the driver's profile,
  * decide: can I park now, what do I need, until when, and when does it change.
  */
-import { isHoliday, type GermanState } from "./holidays";
+import { isAdventSaturday, isHoliday, type GermanState } from "./holidays";
 import { addDaysISO, hhmmToMinutes, localParts, parseBerlin, prevDay, type LocalParts } from "./time";
 import type {
   DriverProfile, Regulation, Requirement, SignReading, Status, TimeWindow, Verdict, RegulationKind,
@@ -17,6 +17,7 @@ export interface EvalOptions {
 }
 
 function dayMatches(win: TimeWindow, day: LocalParts["day"], date: string, state: GermanState): boolean {
+  if (win.adventOnly && !isAdventSaturday(date)) return false;
   const hol = !!isHoliday(date, state);
   if (hol && win.includeHolidays) return true;
   if (hol && win.excludeHolidays) return false;

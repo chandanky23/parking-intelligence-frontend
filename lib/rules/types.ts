@@ -16,6 +16,8 @@ export interface TimeWindow {
   excludeHolidays?: boolean;
   /** "Sonn- und Feiertags": window also applies on public holidays (whatever the weekday). */
   includeHolidays?: boolean;
+  /** only on Saturdays in Advent ("Advents-Sa", e.g. the Spandau zones 10-13) */
+  adventOnly?: boolean;
 }
 
 export type RegulationKind =

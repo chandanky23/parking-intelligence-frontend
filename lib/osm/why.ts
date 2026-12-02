@@ -21,7 +21,7 @@ export function formatWindows(ws: TimeWindow[], lang: Locale): string {
   // windows on the same days are listed once: "Mon-Fri 06:00-13:00, 19:00-20:00"
   const byDays = new Map<string, TimeWindow[]>();
   for (const win of ws) {
-    const key = DAYS.filter((d) => win.days.includes(d)).join();
+    const key = DAYS.filter((d) => win.days.includes(d)).join() + (win.adventOnly ? "|advent" : "");
     byDays.set(key, [...(byDays.get(key) ?? []), win]);
   }
   const merged = [...byDays.values()].map((g) => ({ ...g[0], times: g.map((x) => (x.from === x.to || (x.from === "00:00" && x.to === "24:00") ? w.allDay : `${x.from}-${x.to}`)) }));
@@ -32,7 +32,7 @@ export function formatWindows(ws: TimeWindow[], lang: Locale): string {
       const last = runs[runs.length - 1];
       if (last && last[last.length - 1] === i - 1) last.push(i); else runs.push([i]);
     }
-    const days = runs.map((r) => (r.length === 1 ? w.days[r[0]] : `${w.days[r[0]]}-${w.days[r[r.length - 1]]}`)).join(", ");
+    const days = win.adventOnly ? w.advent : runs.map((r) => (r.length === 1 ? w.days[r[0]] : `${w.days[r[0]]}-${w.days[r[r.length - 1]]}`)).join(", ");
     const time = win.times.join(", ");
     out.push(days ? `${days} ${time}` : time);
   }

@@ -116,3 +116,16 @@ describe("explainSide: weak evidence and sources", () => {
     expect(why({ r: [{ kind: "no_stopping" }] }, wed("12:00"), "de").source).toBe("OpenStreetMap");
   });
 });
+
+describe("formatWindows with Advent Saturdays", () => {
+  it("lists the Advent hours on their own", async () => {
+    const { formatWindows } = await import("./why");
+    const ws = [
+      { days: ["mo", "tu", "we", "th", "fr"], from: "09:00", to: "17:00" },
+      { days: ["sa"], from: "09:00", to: "14:00" },
+      { days: ["sa"], from: "09:00", to: "17:00", adventOnly: true },
+    ] as never;
+    expect(formatWindows(ws, "en")).toBe("Mon-Fri 09:00-17:00; Sat 09:00-14:00; Advent Saturdays 09:00-17:00");
+    expect(formatWindows(ws, "de")).toContain("Advents-Sa 09:00-17:00");
+  });
+});

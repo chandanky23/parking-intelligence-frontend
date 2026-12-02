@@ -32,7 +32,9 @@ describe("official zone data", () => {
     expect(b.days.fr).toEqual([[540, 1200]]);
     expect(b.days.sa).toEqual([[540, 1080]]);
     const c = parseZoneTimes("Mo-Fr 9-17 Uhr, Sa 9 -14 Uhr/ Advents-Sa 9 -17 Uhr")!;
-    expect(c.unsure).toEqual(["Advents-Sa 9 -17 Uhr"]);
+    expect(c.unsure).toEqual([]);
+    expect(c.advent).toEqual([540, 1020]);
+    expect(c.days.sa).toEqual([[540, 840]]);
     expect(parseZoneTimes("täglich")).toBeNull();
   });
   it("copes with the typos in the official strings", () => {

@@ -45,6 +45,8 @@ export interface WhyText {
   sourceOsm: string;
   sourceBoth: string;
   allDay: string;
+  /** label for windows that only apply on Saturdays in Advent */
+  advent: string;
   days: string[];
 }
 
@@ -98,6 +100,7 @@ export const WHY: Record<Locale, WhyText> = {
     sourceOsm: "OpenStreetMap",
     sourceBoth: "OpenStreetMap und offizielle Berliner Zonendaten",
     allDay: "ganztägig",
+    advent: "Advents-Sa",
     days: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
   },
   en: {
@@ -149,6 +152,7 @@ export const WHY: Record<Locale, WhyText> = {
     sourceOsm: "OpenStreetMap",
     sourceBoth: "OpenStreetMap and official Berlin zone data",
     allDay: "all day",
+    advent: "Advent Saturdays",
     days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   },
 };

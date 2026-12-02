@@ -64,6 +64,20 @@ export function holidays(year: number, state: GermanState = "BE"): Map<string, s
   return h;
 }
 
+/**
+ * Saturdays in Advent: from the first Advent Sunday up to 24 December. The 4th Advent is the Sunday on or before 24 Dec,
+ * the 1st is three weeks earlier. (Our reading of "Advents-Sa"; the official zone list does not define it.)
+ */
+export function isAdventSaturday(date: string): boolean {
+  const [y, m, d] = date.split("-").map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d));
+  if (day.getUTCDay() !== 6) return false;
+  const christmasEve = new Date(Date.UTC(y, 11, 24));
+  const fourth = new Date(christmasEve.getTime() - christmasEve.getUTCDay() * 86400000); // Sunday on or before 24 Dec
+  const first = new Date(fourth.getTime() - 21 * 86400000);
+  return day > first && day <= christmasEve;
+}
+
 export function isHoliday(date: string, state: GermanState = "BE"): string | undefined {
   return holidays(Number(date.slice(0, 4)), state).get(date);
 }

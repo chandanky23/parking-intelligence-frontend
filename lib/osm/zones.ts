@@ -6,9 +6,10 @@ const DE: Record<string, Day> = { mo: "mo", di: "tu", mi: "we", do: "th", fr: "f
 const empty = (): Record<Day, Interval[]> => ({ mo: [], tu: [], we: [], th: [], fr: [], sa: [], su: [] });
 
 /** "Mo-Sa 9-22 Uhr", "Mo-Fr 9-20 Uhr / Sa 9-18 Uhr" → per-day intervals. Special cases (e.g. "Advents-Sa") go to `unsure`. */
-export function parseZoneTimes(text: string): { days: Record<Day, Interval[]>; unsure: string[] } | null {
+export function parseZoneTimes(text: string): { days: Record<Day, Interval[]>; unsure: string[]; /** extra Saturday hours in Advent ("Advents-Sa 9-17 Uhr") */ advent?: Interval } | null {
   const days = empty();
   const unsure: string[] = [];
+  let advent: Interval | undefined;
   let any = false;
   // The official strings contain typos; normalise the known ones before reading:
   //  "…Uhr Mo-Sa …" glued together, "Mo-Sa, 9-22 Uhr" / "Mo-Sa / 9-20 Uhr" (separator between days and hours)
@@ -18,6 +19,12 @@ export function parseZoneTimes(text: string): { days: Record<Day, Interval[]>; u
   for (const raw of cleaned.split(/[\/;,]/)) {
     const seg = raw.trim();
     if (!seg) continue;
+    const adv = /^advents-?\s*(?:sa|samstag)\s+(\d{1,2})(?::(\d{2}))?\s*-\s*(\d{1,2})(?::(\d{2}))?(?:\s*uhr)?$/i.exec(seg);
+    if (adv) {
+      const f = Number(adv[1]) * 60 + Number(adv[2] ?? 0), t = Number(adv[3]) * 60 + Number(adv[4] ?? 0);
+      if (t > f && t <= 1440) { advent = [f, t]; any = true; } else unsure.push(seg);
+      continue;
+    }
     const m = /^(mo|di|mi|do|fr|sa|so)(?:\s*-\s*(mo|di|mi|do|fr|sa|so))?\s+(\d{1,2})(?::(\d{2}))?\s*-\s*(\d{1,2})(?::(\d{2}))?(?:\s*uhr)?$/i.exec(seg);
     if (!m) { unsure.push(seg); continue; }
     const a = DE[m[1].toLowerCase()], b = DE[(m[2] ?? m[1]).toLowerCase()];
@@ -31,7 +38,7 @@ export function parseZoneTimes(text: string): { days: Record<Day, Interval[]>; u
     }
     any = true;
   }
-  return any ? { days, unsure } : null;
+  return any ? { days, unsure, ...(advent ? { advent } : {}) } : null;
 }
 
 /** "4,00 Euro" → [4]; "3,00 bzw. 4,00 Euro" → [3, 4] */
