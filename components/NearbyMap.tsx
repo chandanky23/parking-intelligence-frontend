@@ -728,7 +728,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                 {panel.garages.slice(0, 2).map((g) => (
                   <div key={String(g.p.id)} className="small row" style={{ gap: 8 }}>
                     <span className="swatch swatch--dot" style={{ ["--c" as string]: "#1d4ed8" }} aria-hidden />
-                    <span className="grow">{String(g.p.n) || (g.p.k === "garage" ? t.garage : t.carPark)}{Number(g.p.cap) ? ` · ${fmt(t.spaces, { n: Number(g.p.cap) })}` : ""}</span>
+                    <span className="grow">{String(g.p.n) || (g.p.k === "garage" ? t.garage : t.carPark)}{Number(g.p.cap) ? ` · ${fmt(t.spacesTotal, { n: Number(g.p.cap) })}` : ""}</span>
                     <span>{Math.round(g.d)} m</span>
                   </div>
                 ))}

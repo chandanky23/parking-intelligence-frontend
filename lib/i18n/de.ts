@@ -159,6 +159,7 @@ const de = {
     garage: "Parkhaus",
     carPark: "Parkplatz",
     spaces: "{n} Plätze",
+    spacesTotal: "{n} Plätze insgesamt (nicht frei)",
     scan: "Schild scannen, um sicher zu sein",
     navigate: "Route",
     noStreet: "Hier ist keine erfasste Straße. Tippe näher an eine Straße.",

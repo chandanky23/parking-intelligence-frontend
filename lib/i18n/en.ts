@@ -161,6 +161,7 @@ const en: Dict = {
     garage: "Garage",
     carPark: "Car park",
     spaces: "{n} spaces",
+    spacesTotal: "{n} spaces in total (not free right now)",
     scan: "Scan the sign to be sure",
     navigate: "Directions",
     noStreet: "No mapped street here. Tap closer to a street.",
