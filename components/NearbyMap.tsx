@@ -7,7 +7,7 @@ import type { Dict } from "@/lib/i18n/de";
 import { fmt, smartTime, type Locale } from "@/lib/i18n/config";
 import { berlinToDate, localParts } from "@/lib/rules/time";
 import { profileStore, spotStore } from "@/lib/client/store";
-import { directionsUrl, geohash, getPosition } from "@/lib/client/geo";
+import { geohash, getPosition } from "@/lib/client/geo";
 import { track } from "@/lib/client/track";
 import { cellsAhead, cellsAround, cellsForView, loadCell, pickEvictions } from "@/lib/osm/cells";
 import { StreetCells, WayLineCache, type StreetDiff } from "@/lib/osm/stream";
@@ -25,7 +25,8 @@ import { BAY_ICON } from "@/lib/osm/bay-icons";
 import { Icon } from "./Icon";
 import { PayExplainer } from "./PayExplainer";
 import { RentalNote } from "./RentalNote";
-import { ArrivalPrompt } from "./ArrivalPrompt";
+import { ArrivalPrompt, type PromptContext } from "./ArrivalPrompt";
+import { readPending, clearPending } from "@/lib/drive/pending";
 import { useDrive } from "./useDrive";
 import { formatKm, formatMin } from "@/lib/drive/route";
 
@@ -139,6 +140,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const driving = useRef(false);
   useEffect(() => { driving.current = drive.phase !== "idle"; }, [drive.phase]);
   const [stats, setStats] = useState<{ n: number; yes: number } | null>(null);
+  const [late, setLate] = useState<PromptContext | null>(null);
 
   useEffect(() => {
     const first = setTimeout(() => setNow(new Date()), 0);
@@ -505,6 +507,16 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     return () => ctl.abort();
   }, [placeId]);
 
+  // an earlier search that ended in driving on: ask now, when the driver is not driving
+  useEffect(() => {
+    if (!ready) return;
+    const p = readPending(Date.now());
+    if (!p) return;
+    clearPending();
+    const id = setTimeout(() => setLate({ place: p.place, side: p.side, waitedS: p.waitedS, via: "left", name: p.name }), 2500);
+    return () => clearTimeout(id);
+  }, [ready]);
+
   const goDrive = () => {
     if (!selected || !panel) return;
     const st = panel.streets[0];
@@ -724,7 +736,6 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
             )}
             <div className="row" style={{ gap: 10 }}>
               <Link href={`/${lang}/scan`} className="btn btn--primary grow" style={{ height: 48, fontSize: 15 }}><Icon.Camera size={16} /> {t.scan}</Link>
-              {selected && <a className="btn btn--soft" href={directionsUrl(selected.lat, selected.lng)} target="_blank" rel="noopener noreferrer">{t.navigate}</a>}
             </div>
           </div>
         )}
@@ -759,9 +770,6 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                 {!drive.error && <button className="btn btn--primary grow" onClick={drive.start}>{t.driveStart}</button>}
                 <button className="btn btn--soft" aria-label={t.closeCard} onClick={() => drive.end("button")}><Icon.Close size={16} /></button>
               </div>
-              {!drive.error && drive.target && (
-                <a className="small drive-ext" href={directionsUrl(drive.target.lat, drive.target.lng).replace("walking", "driving")} target="_blank" rel="noopener">{t.driveGoogle}</a>
-              )}
             </>
           )}
           {(drive.phase === "active" || drive.phase === "arrived") && (
@@ -771,6 +779,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                   ? <strong className="drive-eta">{t.driveArrived}</strong>
                   : <strong className="drive-eta">{drive.rerouting ? t.driveOff : drive.left ? fmt(t.driveLeft, { d: formatKm(drive.left.m, lang), t: formatMin(drive.left.s) }) : ""}</strong>}
                 <span className="small" style={{ color: "var(--muted)" }}>{fmt(t.driveTo, { s: drive.target?.name ?? "" })}</span>
+                {!drive.wakeSupported && <span className="small" style={{ color: "var(--muted)" }}>{t.driveKeepOn}</span>}
               </div>
               <button className="btn btn--soft" onClick={() => drive.end("button")}>{t.driveEnd}</button>
             </>
@@ -779,6 +788,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       )}
 
       {drive.prompt && <ArrivalPrompt t={t} ctx={drive.prompt} onClose={drive.closePrompt} />}
+      {late && drive.phase === "idle" && <ArrivalPrompt t={t} ctx={late} onClose={() => setLate(null)} />}
 
       {parkFor && (
         <ParkSheet

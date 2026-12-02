@@ -2,11 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { Dict } from "@/lib/i18n/de";
 import type { Outcome } from "@/lib/outcomes";
+import { fmt } from "@/lib/i18n/config";
 import { track } from "@/lib/client/track";
 import { Icon } from "./Icon";
 
 type T = Dict["nearby"];
-export interface PromptContext { place: string; side: "l" | "r" | null; waitedS: number; via: "prompt" | "left" }
+export interface PromptContext { place: string; side: "l" | "r" | null; waitedS: number; via: "prompt" | "left"; name?: string }
 
 /** "Did you get a spot?": two big buttons first, then optional details. Everything after the first tap is optional. */
 export function ArrivalPrompt({ t, ctx, onClose }: { t: T; ctx: PromptContext; onClose: () => void }) {
@@ -51,7 +52,7 @@ export function ArrivalPrompt({ t, ctx, onClose }: { t: T; ctx: PromptContext; o
     <div className="backdrop" role="dialog" aria-modal="true" aria-labelledby="out-title" onClick={onClose}>
       <div className="sheet stack" onClick={(e) => e.stopPropagation()}>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-          <h2 id="out-title" className="h2">{sent ? t.outThanks : ctx.via === "left" ? t.outLeftTitle : t.outTitle}</h2>
+          <h2 id="out-title" className="h2">{sent ? t.outThanks : ctx.via === "left" ? fmt(t.outLaterTitle, { s: ctx.name ?? "" }) : t.outTitle}</h2>
           {!sent && <button className="btn btn--icon" aria-label={t.outSkip} onClick={onClose}><Icon.Close size={16} /></button>}
         </div>
 

@@ -5,6 +5,7 @@ import { createArrival } from "@/lib/drive/arrival";
 import { progress, type Route } from "@/lib/drive/route";
 import { getPosition } from "@/lib/client/geo";
 import { track } from "@/lib/client/track";
+import { savePending } from "@/lib/drive/pending";
 import type { PromptContext } from "./ArrivalPrompt";
 
 export interface DriveTarget { lat: number; lng: number; place: string | null; side: "l" | "r" | null; name: string }
@@ -75,7 +76,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; s
     releaseLock();
   }, [releaseLock]);
 
-  const end = useCallback((how: "button" | "arrived" | "answered") => {
+  const end = useCallback((how: "button" | "arrived" | "answered" | "left") => {
     stopWatch();
     arrival.current = null;
     setRoute(null);
@@ -148,16 +149,21 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; s
           offCount.current = pr.off > 60 ? offCount.current + 1 : 0;
           if (offCount.current >= 3) { offCount.current = 0; void reroute(here); }
         }
-        for (const ev of arrival.current?.push({ ...here, t: Date.now(), acc: p.coords.accuracy }) ?? []) {
+        for (const ev of arrival.current?.push({ ...here, t: Date.now(), acc: p.coords.accuracy, speed: p.coords.speed }) ?? []) {
           const to2 = targetRef.current;
           if (ev.type === "arrived") { setPhaseBoth("arrived"); setRoute(null); track("drive_arrived", {}); }
-          else if (to2) setPrompt({ place: to2.place ?? "", side: to2.side, waitedS: ev.waitedS, via: ev.type === "prompt" ? "prompt" : "left" });
+          else if (ev.type === "prompt" && to2) setPrompt({ place: to2.place ?? "", side: to2.side, waitedS: ev.waitedS, via: "prompt" });
+          else if (ev.type === "left" && to2) {
+            // driving on: do not ask now (they are driving). Remember it and ask the next time the map is opened.
+            savePending({ place: to2.place ?? "", side: to2.side, name: to2.name, waitedS: ev.waitedS, at: Date.now() });
+            end("left");
+          }
         }
       },
       () => { /* a missed fix is fine; the next one comes */ },
       { enableHighAccuracy: true, maximumAge: 2000, timeout: 15_000 },
     );
-  }, [acquireLock, map, reroute, setYou]);
+  }, [acquireLock, end, map, reroute, setYou]);
 
   // the driver moves the map by hand: do not fight them for a few seconds
   useEffect(() => {
@@ -178,5 +184,6 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; s
 
   useEffect(() => stopWatch, [stopWatch]);
 
-  return { phase, target, route, left, error, rerouting, prompt, preview, start, end, closePrompt: () => { setPrompt(null); if (phaseRef.current !== "idle") end("answered"); } };
+  const wakeSupported = typeof navigator !== "undefined" && "wakeLock" in navigator;
+  return { wakeSupported, phase, target, route, left, error, rerouting, prompt, preview, start, end, closePrompt: () => { setPrompt(null); if (phaseRef.current !== "idle") end("answered"); } };
 }
