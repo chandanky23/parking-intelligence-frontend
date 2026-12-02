@@ -138,6 +138,8 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const carRef = useRef<Marker | null>(null);
   const drive = useDrive({ map: mapRef, ready, setYou });
   const driving = useRef(false);
+  // keep the street data and map pieces you looked at on this device, so the map still works with a weak signal (see public/sw.js)
+  useEffect(() => { navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => {}); }, []);
   useEffect(() => { driving.current = drive.phase !== "idle"; }, [drive.phase]);
   const [stats, setStats] = useState<{ n: number; yes: number } | null>(null);
   const [late, setLate] = useState<PromptContext | null>(null);
