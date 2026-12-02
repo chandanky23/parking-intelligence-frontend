@@ -25,6 +25,9 @@ import { BAY_ICON } from "@/lib/osm/bay-icons";
 import { Icon } from "./Icon";
 import { PayExplainer } from "./PayExplainer";
 import { RentalNote } from "./RentalNote";
+import { ArrivalPrompt } from "./ArrivalPrompt";
+import { useDrive } from "./useDrive";
+import { formatKm, formatMin } from "@/lib/drive/route";
 
 const STYLE = "https://tiles.openfreemap.org/styles/positron";
 const BERLIN: [number, number] = [13.405, 52.52];
@@ -132,6 +135,10 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const [parkFor, setParkFor] = useState<{ verdict: Verdict; lat: number; lng: number } | null>(null);
   const spot = spotStore.use();
   const carRef = useRef<Marker | null>(null);
+  const drive = useDrive({ map: mapRef, ready, setYou });
+  const driving = useRef(false);
+  useEffect(() => { driving.current = drive.phase !== "idle"; }, [drive.phase]);
+  const [stats, setStats] = useState<{ n: number; yes: number } | null>(null);
 
   useEffect(() => {
     const first = setTimeout(() => setNow(new Date()), 0);
@@ -274,6 +281,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       });
       map.on("moveend", () => void loadView());
       map.on("click", (e) => {
+        if (driving.current) return;
         const hit = map.getLayer("bays-hit") ? map.queryRenderedFeatures(e.point, { layers: ["bays-hit"] })[0] : undefined;
         if (hit?.geometry.type === "Point") {
           const [lng, lat] = hit.geometry.coordinates as [number, number];
@@ -458,7 +466,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
 
   // ── details card: close (button, swipe down on the header, Escape) and reopen
   useEffect(() => { openRef.current = detailsOpen; }, [detailsOpen]);
-  const showCard = !panel || detailsOpen;
+  const showCard = (!panel || detailsOpen) && drive.phase === "idle";
   const closeCard = useCallback((via: "button" | "swipe" | "escape") => { setDetailsOpen(false); track("map_details_closed", { via }); }, []);
   const reopenCard = () => { setDetailsOpen(true); track("map_details_reopened", {}); };
   useEffect(() => {
@@ -483,6 +491,24 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     el.removeAttribute("data-drag");
     el.style.transform = "";
     if (e.changedTouches[0].clientY - start > 60) closeCard("swipe");
+  };
+
+  // what other drivers found here (only shown once enough have answered)
+  const placeId = panel?.streets[0]?.way.id;
+  useEffect(() => {
+    if (!placeId) { const id = setTimeout(() => setStats(null), 0); return () => clearTimeout(id); }
+    const ctl = new AbortController();
+    fetch(`/api/outcomes?place=${encodeURIComponent(placeId)}`, { signal: ctl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { stats: { n: number; yes: number } | null } | null) => setStats(j?.stats ?? null))
+      .catch(() => {});
+    return () => ctl.abort();
+  }, [placeId]);
+
+  const goDrive = () => {
+    if (!selected || !panel) return;
+    const st = panel.streets[0];
+    void drive.preview({ lat: selected.lat, lng: selected.lng, place: st?.way.id ?? null, side: st?.side ?? null, name: st?.name ?? t.unnamed });
   };
 
   const T = tv.verdict;
@@ -575,6 +601,10 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
 
         {panel && at && (
           <div className="stack" style={{ gap: 12 }}>
+            <div className="row drive-row">
+              <button type="button" className="btn btn--soft drive-btn" onClick={goDrive}><Icon.Route size={16} /> {t.drive}</button>
+              {stats && <span className="small grow">{fmt(t.outStats, { y: stats.yes, n: stats.n })}</span>}
+            </div>
             {panel.bay && (
               <div className="small row" style={{ gap: 8 }}>
                 <BaySymbol kind={panel.bay.k} size={18} />
@@ -702,7 +732,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         </div>
       </div>
 
-      {panel && !detailsOpen && (
+      {panel && !detailsOpen && drive.phase === "idle" && (
         <>
           <button type="button" className="map-reopen" onClick={reopenCard} aria-label={`${t.reopen}${panel.streets[0]?.name ? ` · ${panel.streets[0].name}` : ""}`}>
             <Icon.Chevron size={18} />
@@ -711,6 +741,44 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
           <p className="map-credit">{t.creditShort}</p>
         </>
       )}
+
+      {drive.phase !== "idle" && (
+        <div className="drive-bar" role="region" aria-live="polite" aria-label={t.drive}>
+          {drive.phase === "loading" && <div className="row" style={{ gap: 10 }}><span className="spinner" /> <span>{t.driveRoute}</span></div>}
+          {drive.phase === "preview" && (
+            <>
+              {drive.error ? (
+                <p className="small" style={{ margin: 0 }}>{drive.error === "loc" ? t.driveNeedLoc : t.driveNoRoute}</p>
+              ) : drive.left && (
+                <div className="stack" style={{ gap: 2 }}>
+                  <strong className="drive-eta">{formatMin(drive.left.s)} · {formatKm(drive.left.m, lang)}</strong>
+                  <span className="small" style={{ color: "var(--muted)" }}>{drive.target?.name} · {t.driveNoTraffic}</span>
+                </div>
+              )}
+              <div className="row" style={{ gap: 10 }}>
+                {!drive.error && <button className="btn btn--primary grow" onClick={drive.start}>{t.driveStart}</button>}
+                <button className="btn btn--soft" aria-label={t.closeCard} onClick={() => drive.end("button")}><Icon.Close size={16} /></button>
+              </div>
+              {!drive.error && drive.target && (
+                <a className="small drive-ext" href={directionsUrl(drive.target.lat, drive.target.lng).replace("walking", "driving")} target="_blank" rel="noopener">{t.driveGoogle}</a>
+              )}
+            </>
+          )}
+          {(drive.phase === "active" || drive.phase === "arrived") && (
+            <>
+              <div className="stack" style={{ gap: 2 }}>
+                {drive.phase === "arrived"
+                  ? <strong className="drive-eta">{t.driveArrived}</strong>
+                  : <strong className="drive-eta">{drive.rerouting ? t.driveOff : drive.left ? fmt(t.driveLeft, { d: formatKm(drive.left.m, lang), t: formatMin(drive.left.s) }) : ""}</strong>}
+                <span className="small" style={{ color: "var(--muted)" }}>{fmt(t.driveTo, { s: drive.target?.name ?? "" })}</span>
+              </div>
+              <button className="btn btn--soft" onClick={() => drive.end("button")}>{t.driveEnd}</button>
+            </>
+          )}
+        </div>
+      )}
+
+      {drive.prompt && <ArrivalPrompt t={t} ctx={drive.prompt} onClose={drive.closePrompt} />}
 
       {parkFor && (
         <ParkSheet

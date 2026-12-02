@@ -296,3 +296,15 @@ button.pill[aria-pressed="true"], label.pill[data-on="true"] { background: var(-
 .splash-points li { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 500; }
 .splash-ic { width: 40px; height: 40px; border-radius: var(--r-sm); background: var(--paper); border: 0.5px solid var(--line); display: grid; place-items: center; flex: none; }
 .splash-skip { min-width: 120px; min-height: 48px; }
+
+/* ── drive mode: route preview, live follow, "did you get a spot?" */
+.drive-row { align-items: center; gap: 10px; }
+.drive-btn { min-height: 40px; padding: 8px 14px; font-weight: 600; }
+.drive-bar { position: absolute; left: 10px; right: 10px; bottom: calc(var(--safe-b) + 10px); max-width: 480px; margin: 0 auto; z-index: 6; background: var(--paper); border-radius: 20px; box-shadow: var(--shadow-lg); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.drive-bar > .row, .drive-bar > .btn { align-self: stretch; }
+.drive-eta { font-size: 22px; line-height: 1.15; }
+.drive-ext { align-self: center; color: var(--muted); text-decoration: underline; padding: 4px 0; }
+.out-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.out-chips .pill { min-height: 40px; padding: 8px 14px; font-size: 14px; }
+.out-chips .pill[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.out-note { width: 100%; resize: none; font: inherit; padding: 10px 12px; border-radius: 12px; border: 0.5px solid var(--line); background: var(--cream-2); color: inherit; }

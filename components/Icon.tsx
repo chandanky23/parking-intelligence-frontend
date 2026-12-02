@@ -106,6 +106,11 @@ export const Icon = {
       <path d="m16 16 4.5 4.5" />
     </svg>
   ),
+  Route: ({ size = 18 }: P) => (
+    <svg {...s(size)} {...stroke} strokeWidth={1.8}>
+      <path d="M12 3 4.5 20.2 12 16.5l7.5 3.7L12 3Z" />
+    </svg>
+  ),
   Chevron: ({ size = 18 }: P) => (
     <svg {...s(size)} {...stroke} strokeWidth={2}>
       <path d="m9 6 6 6-6 6" />
