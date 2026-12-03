@@ -28,10 +28,7 @@ export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Prom
 }
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F2EFE8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f0e0c" },
-  ],
+  // theme-color is set by lib/client/theme.ts (one tag that follows the chosen theme, not the phone's setting)
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

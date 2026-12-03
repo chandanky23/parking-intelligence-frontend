@@ -21,7 +21,12 @@ const systemDark = () => typeof matchMedia === "function" && matchMedia("(prefer
 export function applyTheme(pref: ThemePref = readPref()): "light" | "dark" {
   const theme = resolveTheme(pref, systemDark());
   document.documentElement.dataset.theme = theme;
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", THEME_COLOR[theme]));
+  // iOS only re-reads the address-bar colour when the tag is replaced, not when its content changes
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+  const meta = document.createElement("meta");
+  meta.name = "theme-color";
+  meta.content = THEME_COLOR[theme];
+  document.head.appendChild(meta);
   return theme;
 }
 
@@ -37,4 +42,4 @@ export function setPref(pref: ThemePref): "light" | "dark" {
 export const isDarkNow = () => typeof document !== "undefined" && document.documentElement.dataset.theme === "dark";
 
 /** Runs in <head> before the first paint so a dark phone never flashes white. Keep it in sync with resolveTheme. */
-export const THEME_BOOT = `try{var p=localStorage.getItem("${THEME_KEY}");var d=p==="dark"||(p!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"}catch(e){}`;
+export const THEME_BOOT = `try{var p=localStorage.getItem("${THEME_KEY}");var d=p==="dark"||(p!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light";var m=document.createElement("meta");m.name="theme-color";m.content=d?"${THEME_COLOR.dark}":"${THEME_COLOR.light}";document.head.appendChild(m)}catch(e){}`;
