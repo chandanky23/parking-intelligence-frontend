@@ -3,6 +3,8 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { LOCALES } from "@/lib/i18n/config";
 import { ClientBoot } from "@/components/ClientBoot";
+import { ThemeSync } from "@/components/ThemeSync";
+import { THEME_BOOT } from "@/lib/client/theme";
 import "../globals.css";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
@@ -36,10 +38,12 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   const t = await getDictionary(lang);
   return (
-    <html lang={lang} className={`${sans.variable} ${mono.variable}`}>
+    <html lang={lang} className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /></head>
       <body>
         {children}
         <ClientBoot consent={t.consent} />
+        <ThemeSync />
       </body>
     </html>
   );

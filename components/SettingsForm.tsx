@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { Dict } from "@/lib/i18n/de";
 import type { Locale } from "@/lib/i18n/config";
 import type { DriverProfile, VehicleType } from "@/lib/rules/types";
@@ -10,12 +10,14 @@ import { track } from "@/lib/client/track";
 import { browserClient } from "@/lib/supabase/browser";
 import { OPEN_CONSENT } from "./ClientBoot";
 import { InstallHelp } from "./InstallHelp";
+import { readPref, setPref, subscribePref, type ThemePref } from "@/lib/client/theme";
 
 const VEHICLES: VehicleType[] = ["car", "camper", "motorcycle", "truck", "bus", "trailer"];
 
 export function SettingsForm({ lang, t, install }: { lang: Locale; t: Dict["settings"]; install: Dict["install"] }) {
   const profile = profileStore.use();
   const [toast, setToast] = useState<string | null>(null);
+  const theme = useSyncExternalStore(subscribePref, readPref, () => "system" as ThemePref);
 
   const flash = (msg: string) => {
     setToast(msg);
@@ -88,6 +90,17 @@ export function SettingsForm({ lang, t, install }: { lang: Locale; t: Dict["sett
             <input type="checkbox" checked={!!profile.disabledBadge} onChange={(e) => update({ disabledBadge: e.target.checked })} />
             <span>{t.disabled}</span>
           </label>
+        </div>
+      </section>
+
+      <section className="card stack">
+        <h2 className="h3">{t.theme}</h2>
+        <div className="chips" role="group" aria-label={t.theme}>
+          {(["system", "light", "dark"] as const).map((p) => (
+            <button key={p} type="button" className="pill" aria-pressed={theme === p} onClick={() => setPref(p)}>
+              {p === "system" ? t.themeSystem : p === "light" ? t.themeLight : t.themeDark}
+            </button>
+          ))}
         </div>
       </section>
 

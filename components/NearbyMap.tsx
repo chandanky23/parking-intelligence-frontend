@@ -16,6 +16,7 @@ import { answerSides, nearestBays, nearestMachines, nearestWays, tapHits, type C
 import { explainSide } from "@/lib/osm/why";
 import { WHY } from "@/lib/content/why";
 import { isInformative, summarize, wayTimelines, type Segment } from "@/lib/osm/timeline";
+import { isDarkNow } from "@/lib/client/theme";
 import { CLASS_COLOR, classify, bayFeatures, lotFeatures, machineFeatures, type Line, type ParkClass } from "@/lib/osm/style";
 import type { Verdict } from "@/lib/rules/types";
 import type { Place } from "@/lib/server/geocode";
@@ -32,7 +33,8 @@ import { readPending, clearPending } from "@/lib/drive/pending";
 import { useDrive } from "./useDrive";
 import { formatKm, formatMin } from "@/lib/drive/route";
 
-const STYLE = "https://tiles.openfreemap.org/styles/positron";
+const STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron";
+const STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const BERLIN: [number, number] = [13.405, 52.52];
 const MIN_ZOOM = 13.5;
 const MAX_CELLS = 24;
@@ -43,21 +45,21 @@ const LEGEND: ParkClass[] = ["free", "paid", "residents", "ban", "unclear", "non
 const W: [number, number][] = [[13, 3], [15, 4.5], [16, 6], [17, 8], [18, 10], [19, 13], [20, 16], [22, 24]];
 const O: [number, number][] = [[13, 3], [15, 5], [16, 8], [17, 12], [18, 19], [19, 31], [20, 49], [22, 110]];
 const stops = (a: [number, number][], k = 1) => ["interpolate", ["linear"], ["zoom"], ...a.flatMap(([z, v]) => [z, v * k])];
-const COLOR = ["match", ["get", "c"], ...Object.entries(CLASS_COLOR).flat(), "#475569"];
+const colorFor = (dark: boolean) => ["match", ["get", "c"], ...Object.entries({ ...CLASS_COLOR, ...(dark ? { unclear: "#94a3b8" } : {}) }).flat(), dark ? "#94a3b8" : "#475569"];
 
-function addStreetLayers(map: MLMap, before?: string) {
-  for (const side of ["l", "r"] as const) {
-    const sg = side === "l" ? -1 : 1;
-    const isSide = ["==", ["get", "d"], side];
-    const cls = (list: string[]) => ["in", ["get", "c"], ["literal", list]];
-    const layer = (id: string, filter: unknown, paint: Record<string, unknown>) =>
-      map.addLayer({ id: `${id}-${side}`, type: "line", source: "streets", minzoom: 13, filter: ["all", isSide, filter], layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-offset": stops(O, sg), ...paint } } as unknown as LayerSpecification, before);
-    layer("casing", ["!=", ["get", "c"], "none"], { "line-color": "#ffffff", "line-width": stops(W.map(([z, w]) => [z, w + 3.5])), "line-opacity": 0.95 });
-    layer("none", ["==", ["get", "c"], "none"], { "line-color": "#b4bdc9", "line-width": stops(W, 0.3), "line-dasharray": [1.5, 2], "line-opacity": 0.8 });
-    layer("dash", cls(["free_assumed", "unclear"]), { "line-color": COLOR, "line-width": stops(W), "line-dasharray": [2.2, 1.2] });
-    layer("solid", cls(["free", "paid", "residents", "ban"]), { "line-color": COLOR, "line-width": stops(W) });
-    layer("chk", ["all", ["==", ["get", "chk"], 1], ["!=", ["get", "c"], "none"]], { "line-color": "#ffffff", "line-width": stops(W, 0.28), "line-dasharray": [1, 2.4] });
-  }
+function addStreetLayers(map: MLMap, before?: string, dark = false) {
+  const COLOR = colorFor(dark);
+  // one layer per kind for both street sides (half as many layers to draw on every frame of a zoom); the side only flips the offset's sign
+  const sign = ["case", ["==", ["get", "d"], "l"], -1, 1];
+  const offset = ["interpolate", ["linear"], ["zoom"], ...O.flatMap(([z, v]) => [z, ["*", sign, v]])];
+  const cls = (list: string[]) => ["in", ["get", "c"], ["literal", list]];
+  const layer = (id: string, filter: unknown, paint: Record<string, unknown>) =>
+    map.addLayer({ id, type: "line", source: "streets", minzoom: 13, filter, layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-offset": offset, ...paint } } as unknown as LayerSpecification, before);
+  layer("casing", ["!=", ["get", "c"], "none"], { "line-color": dark ? "#0b0a09" : "#ffffff", "line-width": stops(W.map(([z, w]) => [z, w + 3.5])), "line-opacity": 0.95 });
+  layer("none", ["==", ["get", "c"], "none"], { "line-color": dark ? "#475569" : "#b4bdc9", "line-width": stops(W, 0.3), "line-dasharray": [1.5, 2], "line-opacity": 0.8 });
+  layer("dash", cls(["free_assumed", "unclear"]), { "line-color": COLOR, "line-width": stops(W), "line-dasharray": [2.2, 1.2] });
+  layer("solid", cls(["free", "paid", "residents", "ban"]), { "line-color": COLOR, "line-width": stops(W) });
+  layer("chk", ["all", ["==", ["get", "chk"], 1], ["!=", ["get", "c"], "none"]], { "line-color": "#ffffff", "line-width": stops(W, 0.28), "line-dasharray": [1, 2.4] });
 }
 
 /** The round marker (coloured disc, white ring, white symbol) as an image for the map. 28 px at 2x. */
@@ -223,7 +225,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     selRef.current = { lat, lng };
     setDetailsOpen(true);
     if (markerRef.current) markerRef.current.setLngLat([lng, lat]);
-    else markerRef.current = new ml.Marker({ color: "#15120e" }).setLngLat([lng, lat]).addTo(map);
+    else markerRef.current = new ml.Marker({ color: isDarkNow() ? "#f3efe6" : "#15120e" }).setLngLat([lng, lat]).addTo(map);
     setOutside(!(await ensure(cellsAround(lat, lng))));
   }, [ensure]);
 
@@ -253,9 +255,10 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       if (disposed || !box.current) return;
       ml.setWorkerUrl("/vendor/maplibre-gl-worker.mjs");
       mlRef.current = ml;
+      const dark = isDarkNow();
       const map = new ml.Map({
-        container: box.current, style: STYLE, center: BERLIN, zoom: 14, maxZoom: 20,
-        attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+        container: box.current, style: dark ? STYLE_DARK : STYLE_LIGHT, center: BERLIN, zoom: 14, maxZoom: 20,
+        attributionControl: false, pixelRatio: Math.min(window.devicePixelRatio || 1, 2), dragRotate: false, pitchWithRotate: false, touchPitch: false,
       });
       created = map;
       mapRef.current = map;
@@ -269,7 +272,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         const empty = { type: "FeatureCollection" as const, features: [] };
         for (const id of ["streets", "lots", "machines", "bays", "you"]) m.addSource(id, { type: "geojson", data: empty, ...(id === "streets" ? { promoteId: "k" } : {}) });
         const label = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
-        addStreetLayers(m, label);
+        addStreetLayers(m, label, dark);
         for (const k of ["d", "e"] as const) { const img = bayImage(k); if (img) m.addImage(`bay-${k}`, img, { pixelRatio: 2 }); }
         // special bays sit under the P and machine markers; the invisible circle gives a 32 px tap target
         m.addLayer({ id: "bays", type: "symbol", source: "bays", minzoom: 17, layout: { "icon-image": ["concat", "bay-", ["get", "k"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 17, 0.8, 20, 1.1], "icon-allow-overlap": true, "icon-ignore-placement": true } });

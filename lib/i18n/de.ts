@@ -310,6 +310,10 @@ const de = {
     deleteData: "Meine Daten löschen",
     deleteConfirm: "Alle gespeicherten Daten (Scans, Parkplätze, Profil) unwiderruflich löschen?",
     deleted: "Deine Daten wurden gelöscht.",
+    theme: "Darstellung",
+    themeSystem: "System",
+    themeLight: "Hell",
+    themeDark: "Dunkel",
     saved: "Gespeichert",
   },
   consent: {

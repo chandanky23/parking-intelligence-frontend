@@ -312,6 +312,10 @@ const en: Dict = {
     deleteData: "Delete my data",
     deleteConfirm: "Permanently delete all stored data (scans, spots, profile)?",
     deleted: "Your data has been deleted.",
+    theme: "Appearance",
+    themeSystem: "System",
+    themeLight: "Light",
+    themeDark: "Dark",
     saved: "Saved",
   },
   consent: {
