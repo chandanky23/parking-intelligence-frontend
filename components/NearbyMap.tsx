@@ -47,6 +47,41 @@ const O: [number, number][] = [[13, 3], [15, 5], [16, 8], [17, 12], [18, 19], [1
 const stops = (a: [number, number][], k = 1) => ["interpolate", ["linear"], ["zoom"], ...a.flatMap(([z, v]) => [z, v * k])];
 const colorFor = (dark: boolean) => ["match", ["get", "c"], ...Object.entries({ ...CLASS_COLOR, ...(dark ? { unclear: "#94a3b8" } : {}) }).flat(), dark ? "#94a3b8" : "#475569"];
 
+/** OpenFreeMap's dark style is near-black everywhere, so roads, buildings and names vanish beside the bright parking lines. Lift the base map's greys (the parking lines stay as they are). */
+const DARK_BASE: Record<string, [string, string][]> = {
+  background: [["background-color", "#20232a"]],
+  landuse_residential: [["fill-color", "#252830"]],
+  landuse_park: [["fill-color", "#27352d"]],
+  landcover_wood: [["fill-color", "#27352d"]],
+  water: [["fill-color", "#17283a"]],
+  waterway: [["line-color", "#17283a"]],
+  building: [["fill-color", "#30343d"], ["fill-outline-color", "#454a55"]],
+  highway_path: [["line-color", "#5a606c"]],
+  highway_minor: [["line-color", "#575d69"]],
+  highway_major_casing: [["line-color", "#6b7280"]],
+  highway_major_inner: [["line-color", "#4a505b"]],
+  highway_major_subtle: [["line-color", "#4a505b"]],
+  highway_motorway_casing: [["line-color", "#6b7280"]],
+  highway_motorway_subtle: [["line-color", "#4a505b"]],
+  railway: [["line-color", "#5a606c"]],
+  railway_minor: [["line-color", "#5a606c"]],
+  railway_transit: [["line-color", "#5a606c"]],
+  highway_name_other: [["text-color", "#c4c8d0"], ["text-halo-color", "#15171c"]],
+  highway_name_motorway: [["text-color", "#c4c8d0"], ["text-halo-color", "#15171c"]],
+  water_name: [["text-color", "#8aa4bd"], ["text-halo-color", "#15171c"]],
+};
+function liftDarkBase(map: MLMap) {
+  for (const [id, props] of Object.entries(DARK_BASE)) {
+    if (!map.getLayer(id)) continue;
+    for (const [k, v] of props) map.setPaintProperty(id, k as "background-color", v);
+  }
+  for (const id of ["place_other", "place_suburb", "place_village", "place_town", "place_city", "place_city_large"]) {
+    if (!map.getLayer(id)) continue;
+    map.setPaintProperty(id, "text-color", "#c4c8d0");
+    map.setPaintProperty(id, "text-halo-color", "#15171c");
+  }
+}
+
 function addStreetLayers(map: MLMap, before?: string, dark = false) {
   const COLOR = colorFor(dark);
   // one layer per kind for both street sides (half as many layers to draw on every frame of a zoom); the side only flips the offset's sign
@@ -57,7 +92,7 @@ function addStreetLayers(map: MLMap, before?: string, dark = false) {
   const layer = (id: string, filter: unknown, paint: Record<string, unknown>, minzoom = 13) =>
     map.addLayer({ id, type: "line", source: "streets", minzoom, filter, layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-offset": offset, ...paint } } as unknown as LayerSpecification, before);
   layer("casing", ["!=", ["get", "c"], "none"], { "line-color": dark ? "#0b0a09" : "#ffffff", "line-width": stops(W.map(([z, w]) => [z, w + 3.5])), "line-opacity": 0.95 }, 15);
-  layer("none", ["==", ["get", "c"], "none"], { "line-color": dark ? "#475569" : "#b4bdc9", "line-width": stops(W, 0.3), "line-dasharray": [1.5, 2], "line-opacity": 0.8 }, 15.5);
+  layer("none", ["==", ["get", "c"], "none"], { "line-color": dark ? "#64748b" : "#b4bdc9", "line-width": stops(W, 0.3), "line-dasharray": [1.5, 2], "line-opacity": 0.8 }, 15.5);
   layer("dash", cls(["free_assumed", "unclear"]), { "line-color": COLOR, "line-width": stops(W), "line-dasharray": [2.2, 1.2] }, 14.5);
   layer("solid", cls(["free", "paid", "residents", "ban"]), { "line-color": COLOR, "line-width": stops(W) });
   layer("chk", ["all", ["==", ["get", "chk"], 1], ["!=", ["get", "c"], "none"]], { "line-color": "#ffffff", "line-width": stops(W, 0.28), "line-dasharray": [1, 2.4] }, 16);
@@ -273,6 +308,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         const empty = { type: "FeatureCollection" as const, features: [] };
         for (const id of ["streets", "lots", "machines", "bays", "you"]) m.addSource(id, { type: "geojson", data: empty, ...(id === "streets" ? { promoteId: "k", tolerance: 1.5 } : {}) });
         const label = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
+        if (dark) liftDarkBase(m);
         addStreetLayers(m, label, dark);
         for (const k of ["d", "e"] as const) { const img = bayImage(k); if (img) m.addImage(`bay-${k}`, img, { pixelRatio: 2 }); }
         // special bays sit under the P and machine markers; the invisible circle gives a 32 px tap target
