@@ -48,3 +48,16 @@ describe("Advents-Sa hours in the rules engine", () => {
     expect(status("2026-12-09", "18:00")).toBe("allowed");
   });
 });
+
+describe("statusOnly", () => {
+  it("gives the same status as the full evaluation, without the look-ahead", () => {
+    const regs = [{ kind: "paid" as const, when: [{ days: ["mo" as const, "tu" as const, "we" as const, "th" as const, "fr" as const], from: "09:00", to: "20:00" }] }];
+    const r = { kind: "parking_sign" as const, regulations: regs, confidence: "high" as const };
+    for (const iso of ["2026-12-02T10:00:00+01:00", "2026-12-02T21:00:00+01:00", "2026-12-06T12:00:00+01:00"]) {
+      const full = evaluate(r, new Date(iso)), fast = evaluate(r, new Date(iso), {}, { statusOnly: true });
+      expect(fast.status).toBe(full.status);
+      expect(fast.canParkNow).toBe(full.canParkNow);
+      expect(fast.nextChange).toBeNull();
+    }
+  });
+});

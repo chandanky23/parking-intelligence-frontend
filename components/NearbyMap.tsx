@@ -570,7 +570,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
             />
             {query && <button type="button" className="map-search-x" aria-label={t.clear} onClick={() => setQuery("")}><Icon.Close size={14} /></button>}
           </label>
-          <button className="btn btn--icon map-btn" onClick={() => void locate()} aria-label={t.locate} disabled={!ready}><Icon.Pin size={18} /></button>
+          <button className="btn btn--icon map-btn map-btn--locate" onClick={() => void locate()} aria-label={t.locate} title={t.locate} disabled={!ready}><Icon.Locate size={26} /></button>
         </div>
         {query.trim().length >= 3 && (
           <div className="map-results" role="listbox" aria-label={t.search}>

@@ -57,24 +57,39 @@ function berlinOffsetMs(utcMs: number): number {
 
 const two = (n: number) => (n < 10 ? "0" + n : String(n));
 
+// the map evaluates thousands of ways for the same instant: remember the last answer (callers only read it)
+let lastMs = NaN;
+let lastParts: LocalParts | null = null;
+
 export function localParts(d: Date): LocalParts {
   const ms = d.getTime();
+  if (ms === lastMs && lastParts) return lastParts;
   const t = new Date(ms + berlinOffsetMs(ms));
-  return {
+  const parts: LocalParts = {
     date: `${t.getUTCFullYear()}-${two(t.getUTCMonth() + 1)}-${two(t.getUTCDate())}`,
     day: DAY_BY_UTC_INDEX[t.getUTCDay()],
     minutes: t.getUTCHours() * 60 + t.getUTCMinutes(),
   };
+  lastMs = ms;
+  lastParts = parts;
+  return parts;
 }
 
 export function prevDay(day: Day): Day {
   return DAYS[(DAYS.indexOf(day) + 6) % 7];
 }
 
+const addMemo = new Map<string, string>();
 export function addDaysISO(date: string, n: number): string {
+  const key = `${date}|${n}`;
+  const hit = addMemo.get(key);
+  if (hit) return hit;
   const d = new Date(`${date}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
+  const out = d.toISOString().slice(0, 10);
+  if (addMemo.size > 500) addMemo.clear();
+  addMemo.set(key, out);
+  return out;
 }
 
 export function hhmmToMinutes(s: string): number {
@@ -98,7 +113,17 @@ export function berlinToDate(date: string, hhmm = "00:00"): Date {
 }
 
 /** Parse a validFrom/validTo value: "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM". */
+const parseMemo = new Map<string, Date | null>();
 export function parseBerlin(value: string, endOfDay = false): Date | null {
+  const key = `${endOfDay ? 1 : 0}${value}`;
+  if (parseMemo.has(key)) return parseMemo.get(key)!;
+  const out = parseBerlinUncached(value, endOfDay);
+  if (parseMemo.size > 500) parseMemo.clear();
+  parseMemo.set(key, out);
+  return out;
+}
+
+function parseBerlinUncached(value: string, endOfDay: boolean): Date | null {
   const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(value);
   if (!m) return null;
   if (m[2]) return berlinToDate(m[1], m[2]);

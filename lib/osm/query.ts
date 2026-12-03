@@ -101,7 +101,7 @@ export function mergedRegs(s: SideRec): Regulation[] {
 }
 
 /** What applies on each side of a street at a given time, for a driver profile. */
-export function answerSides(way: WayRec, now: Date, profile: DriverProfile = {}): SideAnswer[] {
+export function answerSides(way: WayRec, now: Date, profile: DriverProfile = {}, statusOnly = false): SideAnswer[] {
   return way.s.map((s) => {
     const base = { side: s.d, type: s.t, zone: s.z ?? s.oz, orientation: s.o, rec: s };
     if (s.t === "none") return { ...base, verdict: null, assumedFree: false, uncertain: false, noSpaceMapped: true, regs: s.r };
@@ -111,7 +111,7 @@ export function answerSides(way: WayRec, now: Date, profile: DriverProfile = {})
     if (notPublic) return { ...base, verdict: null, assumedFree: false, uncertain: true, eur: s.eur, conflict: !!s.x, regs: merged, weak: "private" as const };
     const assumedFree = PARKABLE.has(s.t) && merged.length === 0;
     const regs: Regulation[] = assumedFree ? [{ kind: "parking_allowed" }] : merged;
-    const verdict = evaluate({ kind: "parking_sign", regulations: regs, confidence: "high" }, now, profile);
+    const verdict = evaluate({ kind: "parking_sign", regulations: regs, confidence: "high" }, now, profile, { statusOnly });
     // a loading zone without hours that contradicts the official paid-zone data is not a confirmed all-day ban
     const loading = merged.filter((r) => r.kind === "loading_only");
     const weakLoading = !!s.x && verdict.status === "not_allowed" && verdict.driver === "loading_only" && loading.every((r) => !r.when?.length);

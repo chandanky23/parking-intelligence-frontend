@@ -26,10 +26,13 @@ const plus = (d: Date, n: number) => new Date(d.getTime() + n * 86400000);
 const cache = new Map<string, Map<string, string>>();
 
 /** Map of YYYY-MM-DD → holiday name (German) for a year and state. */
+let lastYear = NaN, lastState: GermanState | "" = "", lastMap: Map<string, string> | null = null;
+
 export function holidays(year: number, state: GermanState = "BE"): Map<string, string> {
+  if (year === lastYear && state === lastState && lastMap) return lastMap;
   const key = `${year}-${state}`;
   const hit = cache.get(key);
-  if (hit) return hit;
+  if (hit) { lastYear = year; lastState = state; lastMap = hit; return hit; }
 
   const e = easter(year);
   const fixed = (m: number, d: number) => iso(new Date(Date.UTC(year, m - 1, d)));

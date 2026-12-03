@@ -14,6 +14,8 @@ const HORIZON_MS = 7 * 24 * 60 * 60_000;
 
 export interface EvalOptions {
   state?: GermanState;
+  /** Only the status right now: skip the week-long search for the next change (the map colours need nothing more). leaveBy and nextChange stay null. */
+  statusOnly?: boolean;
 }
 
 function dayMatches(win: TimeWindow, day: LocalParts["day"], date: string, state: GermanState): boolean {
@@ -197,6 +199,13 @@ export function evaluate(
   const start = snapshot(regs, now, profile, state);
   const startSig = sig(start);
   const canPark = parkable(start.status);
+  if (opts.statusOnly) {
+    return {
+      status: start.status, canParkNow: canPark, leaveBy: null, nextChange: null, requirements: start.requirements,
+      discTime: start.disc ? discRound(now).toISOString() : undefined, personalised: start.personalised,
+      zoneUnknown: start.zoneUnknown || undefined, driver: start.driver,
+    };
+  }
 
   let leaveBy: Date | null = null;
   let nextChange: Verdict["nextChange"] = null;

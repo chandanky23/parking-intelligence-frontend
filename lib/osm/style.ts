@@ -41,7 +41,7 @@ export type Pt = Feat<{ type: "Point"; coordinates: [number, number] }>;
 export function wayLines(w: WayRec, at: Date, profile: DriverProfile = {}): Line[] {
   const coords = decodePolyline(w.g).map(([la, ln]) => [ln, la] as [number, number]);
   if (coords.length < 2) return [];
-  return answerSides(w, at, profile).map((a) => ({
+  return answerSides(w, at, profile, true).map((a) => ({
     type: "Feature",
     geometry: { type: "LineString", coordinates: coords },
     properties: { id: w.id, k: `${w.id}${a.side}`, d: a.side, c: classify(a), chk: a.uncertain ? 1 : 0 },

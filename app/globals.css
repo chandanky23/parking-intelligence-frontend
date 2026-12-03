@@ -210,6 +210,8 @@ button.pill[aria-pressed="true"], label.pill[data-on="true"] { background: var(-
 .map-top .row { align-items: center; }
 .map-title { flex: 1; font-size: 17px; text-shadow: 0 1px 0 var(--cream), 0 0 6px var(--cream); }
 .map-btn { background: var(--paper); box-shadow: var(--shadow-md); }
+.map-btn--locate { width: 48px; height: 48px; color: var(--accent); border: 1.5px solid var(--accent); }
+html { background: var(--cream); }
 .map-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .map-chips .pill { background: var(--paper); box-shadow: var(--shadow-sm); flex: none; }
 .map-chips .pill[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
