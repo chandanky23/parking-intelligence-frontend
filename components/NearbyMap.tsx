@@ -26,6 +26,8 @@ import { Icon } from "./Icon";
 import { PayExplainer } from "./PayExplainer";
 import { RentalNote } from "./RentalNote";
 import { ArrivalPrompt, type PromptContext } from "./ArrivalPrompt";
+import { findAlternatives, type Alt } from "@/lib/osm/alternatives";
+import { zoneNotice, type ZoneRow } from "@/lib/osm/zonenew";
 import { readPending, clearPending } from "@/lib/drive/pending";
 import { useDrive } from "./useDrive";
 import { formatKm, formatMin } from "@/lib/drive/route";
@@ -143,6 +145,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   useEffect(() => { driving.current = drive.phase !== "idle"; }, [drive.phase]);
   const [stats, setStats] = useState<{ n: number; yes: number } | null>(null);
   const [late, setLate] = useState<PromptContext | null>(null);
+  const [zoneList, setZoneList] = useState<ZoneRow[]>([]);
 
   useEffect(() => {
     const first = setTimeout(() => setNow(new Date()), 0);
@@ -438,6 +441,22 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     };
   }, [selected, cells, at, now, profile, lots, showBays]);
 
+  // free or cheaper streets close by, when the place you looked at is not free at this time
+  const alts = useMemo<Alt[]>(() => {
+    const st = panel?.streets[0];
+    const own = st?.sides[0];
+    if (!panel || !at || !selected || !own) return [];
+    return findAlternatives(cells, at, profile, selected, { cls: classify(own), eur: own.eur, wayId: st.way.id });
+  }, [panel, cells, at, selected, profile]);
+
+  // the official zone list (small file), loaded once a street with a zone is shown: tells which zones are new
+  const hasZone = !!panel?.streets.some((s) => s.sides.some((a) => a.zone));
+  useEffect(() => {
+    if (!hasZone || zoneList.length) return;
+    fetch("/parking/zones.json").then((r) => (r.ok ? r.json() : [])).then((z: ZoneRow[]) => setZoneList(Array.isArray(z) ? z : [])).catch(() => {});
+  }, [hasZone, zoneList.length]);
+  const todayISO = now ? localParts(now).date : "";
+
   // 24 h strips for the shown streets: Berlin day of the chosen time, both sides at once
   const dayISO = at ? localParts(at).date : null;
   const dayNow = now ? localParts(now).date : null;
@@ -641,6 +660,12 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                   </span>
                   {at !== now && <span className="small">{at.toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" })}</span>}
                 </div>
+                {(() => {
+                  const zn = zoneNotice(zoneList, s.sides.find((a) => a.zone)?.zone, todayISO);
+                  if (!zn) return null;
+                  const d = new Date(`${zn.date}T12:00:00Z`).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+                  return <p className="small zone-note">{fmt(zn.kind === "new" ? t.zoneNew : t.zoneSoon, { z: s.sides.find((a) => a.zone)?.zone ?? "", d })}</p>;
+                })()}
                 {s.sides.map((a) => {
                   const c = classify(a);
                   const d = a.verdict ? describeVerdict(a.verdict, "parking_sign", lang, at, T) : null;
@@ -723,6 +748,31 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
 
             {panel.machine && panel.machine.distM < 300 && (
               <div className="small row" style={{ gap: 8 }}><span className="swatch swatch--dot" style={{ ["--c" as string]: "#0f766e" }} aria-hidden />{fmt(t.machine, { m: Math.round(panel.machine.distM) })}</div>
+            )}
+            {alts.length > 0 && (
+              <div className="stack" style={{ gap: 4 }}>
+                <span className="eyebrow">{t.altTitle}</span>
+                {alts.map((a) => {
+                  const hhmm = (iso: string) => new Date(iso).toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+                  const n = a.name ?? t.altNoName, m = a.distM;
+                  const num = (v: number) => v.toLocaleString(lang === "de" ? "de-DE" : "en-GB", { minimumFractionDigits: v % 1 ? 2 : 0 });
+                  const text = a.kind === "cheaper" ? fmt(t.altCheaper, { n, m, e: num(a.eur ?? 0), o: num(a.ownEur ?? 0) })
+                    : a.kind === "unmapped" ? fmt(t.altUnmapped, { n, m })
+                    : a.until ? fmt(t.altFreeUntil, { n, m, t: hhmm(a.until) })
+                    : fmt(whenIdx === 0 ? t.altFree : t.altFreeAt, { n, m });
+                  return (
+                    <button key={`${a.wayId}${a.side}${a.kind}`} type="button" className="alt-row small" onClick={() => {
+                      track("map_alternative_tapped", { kind: a.kind });
+                      mapRef.current?.flyTo({ center: [a.lng, a.lat], zoom: Math.max(mapRef.current.getZoom(), 17), duration: 700 });
+                      void place(a.lat, a.lng, 30, "tap");
+                    }}>
+                      <span className="swatch swatch--dot" style={{ ["--c" as string]: CLASS_COLOR[a.kind === "cheaper" ? "paid" : a.kind === "unmapped" ? "free_assumed" : "free"] }} aria-hidden />
+                      <span className="grow">{text}</span>
+                      <Icon.Chevron size={14} />
+                    </button>
+                  );
+                })}
+              </div>
             )}
             {panel.garages.length > 0 && (
               <div className="stack" style={{ gap: 4 }}>

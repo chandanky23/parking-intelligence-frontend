@@ -35,3 +35,10 @@ describe("map events", () => {
     expect(parsed).toEqual({ outcome: "none", count: 0 });
   });
 });
+
+describe("alternative events", () => {
+  it("accepts only the three kinds", () => {
+    for (const kind of ["free", "cheaper", "unmapped"]) expect(EVENT_SCHEMAS.map_alternative_tapped.safeParse({ kind }).success).toBe(true);
+    expect(EVENT_SCHEMAS.map_alternative_tapped.safeParse({ kind: "other" }).success).toBe(false);
+  });
+});

@@ -308,3 +308,8 @@ button.pill[aria-pressed="true"], label.pill[data-on="true"] { background: var(-
 .out-chips .pill { min-height: 40px; padding: 8px 14px; font-size: 14px; }
 .out-chips .pill[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .out-note { width: 100%; resize: none; font: inherit; padding: 10px 12px; border-radius: 12px; border: 0.5px solid var(--line); background: var(--cream-2); color: inherit; }
+
+/* free or cheaper nearby, new-zone notice */
+.alt-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0.5px solid var(--line); border-radius: 12px; background: var(--cream-2); color: inherit; text-align: left; font-family: inherit; cursor: pointer; }
+.alt-row:active { background: var(--cream); }
+.zone-note { margin: 0; padding: 8px 10px; border-radius: 10px; background: #fff7e6; border: 0.5px solid #f3d9a4; }

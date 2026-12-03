@@ -40,6 +40,7 @@ export const EVENT_SCHEMAS = {
   drive_arrived: z.object({}),
   drive_ended: z.object({ how: z.enum(["button", "arrived", "answered", "left"]) }),
   outcome_sent: z.object({ found: z.enum(["yes", "no"]), via: z.enum(["prompt", "left"]) }),
+  map_alternative_tapped: z.object({ kind: z.enum(["free", "cheaper", "unmapped"]) }),
   pay_explainer_opened: z.object({ source: z.enum(["map", "result", "park"]) }),
   map_why_opened: z.object({ kind: z.enum(["ban", "residents", "paid", "result"]) }),
   map_error: z.object({ kind: z.enum(["style", "data"]) }),
