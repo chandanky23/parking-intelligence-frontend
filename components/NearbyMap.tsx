@@ -53,13 +53,14 @@ function addStreetLayers(map: MLMap, before?: string, dark = false) {
   const sign = ["case", ["==", ["get", "d"], "l"], -1, 1];
   const offset = ["interpolate", ["linear"], ["zoom"], ...O.flatMap(([z, v]) => [z, ["*", sign, v]])];
   const cls = (list: string[]) => ["in", ["get", "c"], ["literal", list]];
-  const layer = (id: string, filter: unknown, paint: Record<string, unknown>) =>
-    map.addLayer({ id, type: "line", source: "streets", minzoom: 13, filter, layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-offset": offset, ...paint } } as unknown as LayerSpecification, before);
-  layer("casing", ["!=", ["get", "c"], "none"], { "line-color": dark ? "#0b0a09" : "#ffffff", "line-width": stops(W.map(([z, w]) => [z, w + 3.5])), "line-opacity": 0.95 });
-  layer("none", ["==", ["get", "c"], "none"], { "line-color": dark ? "#475569" : "#b4bdc9", "line-width": stops(W, 0.3), "line-dasharray": [1.5, 2], "line-opacity": 0.8 });
-  layer("dash", cls(["free_assumed", "unclear"]), { "line-color": COLOR, "line-width": stops(W), "line-dasharray": [2.2, 1.2] });
+  // zoomed far out the screen holds thousands of lines: the costly extras (outline, dashes, grey "nothing mapped" lines) wait until you are closer
+  const layer = (id: string, filter: unknown, paint: Record<string, unknown>, minzoom = 13) =>
+    map.addLayer({ id, type: "line", source: "streets", minzoom, filter, layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-offset": offset, ...paint } } as unknown as LayerSpecification, before);
+  layer("casing", ["!=", ["get", "c"], "none"], { "line-color": dark ? "#0b0a09" : "#ffffff", "line-width": stops(W.map(([z, w]) => [z, w + 3.5])), "line-opacity": 0.95 }, 15);
+  layer("none", ["==", ["get", "c"], "none"], { "line-color": dark ? "#475569" : "#b4bdc9", "line-width": stops(W, 0.3), "line-dasharray": [1.5, 2], "line-opacity": 0.8 }, 15.5);
+  layer("dash", cls(["free_assumed", "unclear"]), { "line-color": COLOR, "line-width": stops(W), "line-dasharray": [2.2, 1.2] }, 14.5);
   layer("solid", cls(["free", "paid", "residents", "ban"]), { "line-color": COLOR, "line-width": stops(W) });
-  layer("chk", ["all", ["==", ["get", "chk"], 1], ["!=", ["get", "c"], "none"]], { "line-color": "#ffffff", "line-width": stops(W, 0.28), "line-dasharray": [1, 2.4] });
+  layer("chk", ["all", ["==", ["get", "chk"], 1], ["!=", ["get", "c"], "none"]], { "line-color": "#ffffff", "line-width": stops(W, 0.28), "line-dasharray": [1, 2.4] }, 16);
 }
 
 /** The round marker (coloured disc, white ring, white symbol) as an image for the map. 28 px at 2x. */
@@ -270,7 +271,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         loaded = true;
         const m = map;
         const empty = { type: "FeatureCollection" as const, features: [] };
-        for (const id of ["streets", "lots", "machines", "bays", "you"]) m.addSource(id, { type: "geojson", data: empty, ...(id === "streets" ? { promoteId: "k" } : {}) });
+        for (const id of ["streets", "lots", "machines", "bays", "you"]) m.addSource(id, { type: "geojson", data: empty, ...(id === "streets" ? { promoteId: "k", tolerance: 1.5 } : {}) });
         const label = m.getStyle().layers.find((l) => l.type === "symbol")?.id;
         addStreetLayers(m, label, dark);
         for (const k of ["d", "e"] as const) { const img = bayImage(k); if (img) m.addImage(`bay-${k}`, img, { pixelRatio: 2 }); }
