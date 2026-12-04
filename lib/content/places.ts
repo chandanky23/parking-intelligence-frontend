@@ -1,20 +1,37 @@
 import type { Locale } from "@/lib/i18n/config";
 
-export const PLACES: Record<Locale, { save: string; saved: string; full: string; title: string; now: string; soon: string; ok: string; remove: string; note: string }> = {
+export interface PlacesText {
+  save: string; saved: string; full: string; mine: string; favourites: string; history: string;
+  now: string; soon: string; ok: string; remove: string; note: string; local: string;
+  noFav: string; noHist: string; showMap: string; walk: string; rename: string; renameAsk: string; parkedFor: string; zone: string; unnamed: string;
+  export: string; clear: string; clearAsk: string;
+}
+
+export const PLACES: Record<Locale, PlacesText> = {
   de: {
-    save: "Ort merken", saved: "Gemerkt", full: "Höchstens 5 Orte",
-    title: "Gemerkte Orte",
-    now: "Hier gilt jetzt Parkzone {z}. Prüfe, ob dein Parken oder dein Ausweis dazu passt.",
-    soon: "Parkzone {z} startet am {d}.",
+    save: "Favorit", saved: "Favorit", full: "Höchstens 20 Favoriten",
+    mine: "Meine Orte", favourites: "Favoriten", history: "Verlauf",
+    now: "{p}: Hier gilt jetzt Parkzone {z}. Prüfe, ob dein Parken oder dein Ausweis dazu passt.",
+    soon: "{p}: Parkzone {z} startet am {d}.",
     ok: "Verstanden", remove: "Entfernen",
-    note: "Wird beim Öffnen der App auf deinem Gerät geprüft. Es gibt keine Push-Nachricht.",
+    note: "Parkzonen deiner Favoriten werden beim Öffnen der App auf deinem Gerät geprüft. Es gibt keine Push-Nachricht.",
+    local: "Nur auf diesem Gerät gespeichert. Wenn du die Browserdaten löschst oder das Gerät wechselst, ist alles weg. Safari kann die Daten nach längerer Pause löschen, wenn die App nicht auf dem Home-Bildschirm liegt.",
+    noFav: "Noch keine Favoriten. Tippe auf der Karte eine Straße an und dann auf „Favorit“.",
+    noHist: "Noch nichts. Jedes „Ich parke hier“ erscheint hier.",
+    showMap: "Auf der Karte", walk: "Hinlaufen", rename: "Umbenennen", renameAsk: "Name für diesen Ort", parkedFor: "{d} geparkt", zone: "Zone {z}", unnamed: "Parkplatz",
+    export: "Exportieren (JSON)", clear: "Verlauf löschen", clearAsk: "Den ganzen Verlauf auf diesem Gerät löschen?",
   },
   en: {
-    save: "Save place", saved: "Saved", full: "5 places at most",
-    title: "Saved places",
-    now: "Parking zone {z} now applies here. Check that your parking or permit fits it.",
-    soon: "Parking zone {z} starts on {d}.",
+    save: "Favourite", saved: "Favourite", full: "20 favourites at most",
+    mine: "My places", favourites: "Favourites", history: "History",
+    now: "{p}: parking zone {z} now applies here. Check that your parking or permit fits it.",
+    soon: "{p}: parking zone {z} starts on {d}.",
     ok: "Got it", remove: "Remove",
-    note: "Checked on your device when you open the app. No push message is sent.",
+    note: "Parking zones at your favourites are checked on your device when you open the app. No push message is sent.",
+    local: "Stored on this device only. If you clear your browser data or change phones, it is gone. Safari may delete it after a long break if the app is not on your home screen.",
+    noFav: "No favourites yet. Tap a street on the map, then “Favourite”.",
+    noHist: "Nothing yet. Every “I'll park here” appears here.",
+    showMap: "On the map", walk: "Walk there", rename: "Rename", renameAsk: "Name for this place", parkedFor: "parked {d}", zone: "Zone {z}", unnamed: "Parking spot",
+    export: "Export (JSON)", clear: "Clear history", clearAsk: "Delete the whole history on this device?",
   },
 };

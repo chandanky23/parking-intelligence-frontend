@@ -357,3 +357,4 @@ html { background: var(--cream); }
 .cost th { text-align: left; font-weight: 500; padding: 3px 0; }
 .cost td { text-align: right; padding: 3px 0; white-space: nowrap; }
 .cost tr + tr { border-top: 0.5px solid var(--line-strong); }
+a.pill { text-decoration: none; color: inherit; }

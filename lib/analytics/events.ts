@@ -50,6 +50,7 @@ export const EVENT_SCHEMAS = {
   walk_back_started: z.object({}),
   cost_check_opened: z.object({}),
   place_saved: z.object({}),
+  places_opened: z.object({ tab: z.enum(["fav", "history"]) }),
   place_alert_shown: z.object({ kind: z.enum(["now", "soon"]) }),
   map_error: z.object({ kind: z.enum(["style", "data"]) }),
   spot_shared: z.object({ channel: z.enum(["google_maps", "whatsapp", "native", "copy"]) }),

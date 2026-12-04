@@ -4,6 +4,7 @@ import type { Dict } from "@/lib/i18n/de";
 import { fmt, smartTime, type Locale } from "@/lib/i18n/config";
 import { getPosition, googleMapsUrl, whatsappUrl } from "@/lib/client/geo";
 import { spotStore, type Spot } from "@/lib/client/store";
+import { recordPark } from "@/lib/client/history";
 import { track } from "@/lib/client/track";
 import type { Verdict } from "@/lib/rules/types";
 import { Icon } from "./Icon";
@@ -41,6 +42,7 @@ export function ParkSheet({
   useEffect(() => {
     if (fixed) {
       spotStore.write(fixed);
+      recordPark(fixed);
       track("park_here", { status: verdict.status, hasLimit: !!fixed.leaveBy, source: "map" });
       return;
     }
@@ -50,6 +52,7 @@ export function ParkSheet({
         if (!alive) return;
         const s = make(pos.coords.latitude, pos.coords.longitude);
         spotStore.write(s);
+        recordPark(s);
         setLocated(s);
         track("park_here", { status: verdict.status, hasLimit: !!verdict.leaveBy, source: "scan" });
       })

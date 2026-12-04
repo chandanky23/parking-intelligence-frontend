@@ -295,7 +295,13 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         setReady(true);
         track("map_opened", {});
         void loadView();
-        void locate(false);
+        // "show on the map" from My places: open at that point instead of at the driver
+        const asked = /^(-?\d+\.\d+),(-?\d+\.\d+)$/.exec(new URLSearchParams(window.location.search).get("at") ?? "");
+        if (asked) {
+          const lat = Number(asked[1]), lng = Number(asked[2]);
+          m.jumpTo({ center: [lng, lat], zoom: 17 });
+          void place(lat, lng, 60, "search");
+        } else void locate(false);
       });
       map.on("moveend", () => void loadView());
       map.on("click", (e) => {
@@ -660,7 +666,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
             <div className="row drive-row" style={{ flexWrap: "wrap" }}>
               <button type="button" className="btn btn--soft drive-btn" onClick={goDrive}><Icon.Route size={16} /> {t.drive}</button>
               <button type="button" className="btn btn--soft drive-btn" aria-pressed={!!savedHere} disabled={!savedHere && places.length >= MAX_PLACES} onClick={toggleSaved}>
-                <Icon.Pin size={16} /> {savedHere ? `${PLACES[lang].saved} ✓` : places.length >= MAX_PLACES ? PLACES[lang].full : PLACES[lang].save}
+                {savedHere ? "★" : "☆"} {savedHere ? PLACES[lang].saved : places.length >= MAX_PLACES ? PLACES[lang].full : PLACES[lang].save}
               </button>
               {stats && <span className="small grow">{fmt(t.outStats, { y: stats.yes, n: stats.n })}</span>}
             </div>

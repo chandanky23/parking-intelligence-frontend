@@ -6,6 +6,7 @@ import type { Dict } from "@/lib/i18n/de";
 import { fmt, smartTime, type Locale } from "@/lib/i18n/config";
 import { googleMapsUrl } from "@/lib/client/geo";
 import { spotStore } from "@/lib/client/store";
+import { recordEnd } from "@/lib/client/history";
 import { cancelReminders } from "@/lib/client/api";
 import { Icon } from "./Icon";
 import { duration } from "./VerdictCard";
@@ -76,7 +77,7 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
       {isMine && <ProofPanel lang={lang} kinds={PROOF_KINDS} spotId={mine?.id} />}
       {isMine && (
         <button className="btn btn--text" onClick={() => {
-          if (mine) void cancelReminders(mine.id);
+          if (mine) { void cancelReminders(mine.id); recordEnd(mine.id); }
           spotStore.write(null);
         }}>{t.end}</button>
       )}

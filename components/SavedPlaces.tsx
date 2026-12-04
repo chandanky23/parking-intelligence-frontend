@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fmt, type Locale } from "@/lib/i18n/config";
 import { PLACES } from "@/lib/content/places";
@@ -8,9 +9,8 @@ import { cellsAround, loadCell } from "@/lib/osm/cells";
 import { placeAlert, zoneAt, type PlaceAlert } from "@/lib/osm/places";
 import type { ZoneRow } from "@/lib/osm/zonenew";
 import { localParts } from "@/lib/rules/time";
-import { Icon } from "./Icon";
 
-/** The saved places on the home page, with a notice when parking management there changed. */
+/** Home page: a notice when parking management at a favourite changed, and the way to "My places". */
 export function SavedPlaces({ lang }: { lang: Locale }) {
   const places = placesStore.use();
   const c = PLACES[lang];
@@ -35,35 +35,26 @@ export function SavedPlaces({ lang }: { lang: Locale }) {
     return () => { off = true; };
   }, [places]);
 
-  if (!places.length) return null;
   const date = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang === "de" ? "de-DE" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   return (
-    <section className="card stack" style={{ gap: 8 }}>
-      <span className="eyebrow">{c.title}</span>
+    <>
       {places.map((p) => {
         const a = alerts[p.id];
+        if (!a) return null;
         return (
-          <div key={p.id} className="stack" style={{ gap: 6 }}>
-            <div className="row" style={{ gap: 8 }}>
-              <Icon.Pin size={14} />
-              <span className="grow small" style={{ fontWeight: 600 }}>{p.label}</span>
-              <button type="button" className="btn btn--icon" aria-label={`${c.remove}: ${p.label}`} onClick={() => placesStore.write(places.filter((x) => x.id !== p.id))}><Icon.Close size={14} /></button>
-            </div>
-            {a && (
-              <div className="zone-note small">
-                {a.kind === "now" ? fmt(c.now, { z: a.zone }) : fmt(c.soon, { z: a.zone, d: date(a.date) })}
-                {a.kind === "now" && (
-                  <button type="button" className="linklike" style={{ marginLeft: 8 }} onClick={() => {
-                    setAlerts((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== p.id)));
-                    placesStore.write(places.map((x) => (x.id === p.id ? { ...x, zone: a.zone } : x)));
-                  }}>{c.ok}</button>
-                )}
-              </div>
+          <div key={p.id} className="zone-note small">
+            {a.kind === "now" ? fmt(c.now, { p: p.label, z: a.zone }) : fmt(c.soon, { p: p.label, z: a.zone, d: date(a.date) })}
+            {a.kind === "now" && (
+              <button type="button" className="linklike" style={{ marginLeft: 8 }} onClick={() => {
+                setAlerts((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== p.id)));
+                placesStore.write(places.map((x) => (x.id === p.id ? { ...x, zone: a.zone } : x)));
+              }}>{c.ok}</button>
             )}
           </div>
         );
       })}
-      <span className="small" style={{ color: "var(--muted)" }}>{c.note}</span>
-    </section>
+      <Link href={`/${lang}/places`} className="btn btn--ghost">★ {c.mine}</Link>
+      {places.length > 0 && <span className="small" style={{ color: "var(--muted)" }}>{c.note}</span>}
+    </>
   );
 }

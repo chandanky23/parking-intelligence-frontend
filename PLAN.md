@@ -604,3 +604,7 @@ EU-wide lever: under the ITS Directive, every member state runs a **National Acc
 - ✅ **Walk back to the car** (`components/WalkBack.tsx`, `/api/route?mode=foot`): own map, foot route, live distance. Replaces the Google directions button.
 - ✅ **Machine or app cost** (`lib/content/fees.ts`): providers' Germany-wide published fees as of 2026-12-04; re-check them now and then. PayByPhone publishes none.
 - ✅ **Saved places** (`lib/osm/places.ts`, `components/SavedPlaces.tsx`): on the device only, max 5, zone changes shown when the app is opened. No push (that would need places stored on the server).
+
+## My places (2026-12-04), step 1 of 3
+- ✅ Favourites (max 20, renameable) and parking history (max 200, 20 per scroll step) on `/[lang]/places`, on the device only. History is written on "Park here"; duration only when the driver ends parking.
+- ⏭ Step 2: map filters (Favourites, Recent last 20, Only mine). Step 3: one-tap tags when ending parking, shared only with consent.
