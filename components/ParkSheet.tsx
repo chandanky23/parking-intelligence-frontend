@@ -9,6 +9,9 @@ import type { Verdict } from "@/lib/rules/types";
 import { Icon } from "./Icon";
 import { ReminderPanel } from "./ReminderPanel";
 import { PayExplainer } from "./PayExplainer";
+import { ProofPanel } from "./ProofPanel";
+
+const PROOF_KINDS = ["sign" as const, "ticket" as const, "car" as const];
 
 /** "I'll park here": locate → save spot on device → share via Google Maps / WhatsApp / native / copy. */
 export function ParkSheet({
@@ -90,6 +93,7 @@ export function ParkSheet({
           />
         )}
         {spot && verdict.requirements.some((q) => q.type === "ticket") && <PayExplainer lang={lang} source="park" />}
+        {spot && <ProofPanel lang={lang} kinds={PROOF_KINDS} spotId={spot.id} />}
         {spot && (
           <div className="stack" style={{ gap: 10 }}>
             <a className="btn btn--primary" href={googleMapsUrl(spot.lat, spot.lng)} target="_blank" rel="noopener"

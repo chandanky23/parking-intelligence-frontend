@@ -591,3 +591,9 @@ EU-wide lever: under the ITS Directive, every member state runs a **National Acc
 - ✅ Consent: opt-in banner, no wall (§6.5a)
 - ⏳ Gemini paid tier billing account
 - ⏳ Who is listed in the imprint / as data controller (the owner, as a private person)
+
+## Driver-pain features (2026-12-04, from German driver complaints)
+- ✅ **Machine broken?** (`lib/content/machine.ts`, `components/MachineHelp.tsx`): on a paid street card. Rules of thumb with sources (a machine is broken only if it really fails, ~150 m is a guideline not a law, disc only if no working machine within reach, handwritten note does not count), the free Berlin hotline 0800 990 990 1, and the next three machines with distance. We never claim a machine works or not.
+- ✅ **Parking disc helper** (`lib/content/disc.ts`, `components/DiscHelper.tsx`): a drawn disc with the arrow at the next half hour, plus the four rules that cost fines (blue-white only, next half hour, no turning forward, readable). Shown on scan results and map cards that need a disc. Source: ADAC.
+- ✅ **Proof photos** (`lib/client/proof.ts`, `components/ProofPanel.tsx`): sign / ticket / machine / car photos with date, time and (with location consent) place burned in. IndexedDB on the phone only, 30 days, max 24, shareable. The time is the phone's clock: a memory aid, not an official record (stated in the UI). In Park here, the spot page and the machine help.
+- Reminders before expiry already existed (ReminderPanel).

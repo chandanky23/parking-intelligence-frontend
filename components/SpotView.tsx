@@ -9,6 +9,9 @@ import { spotStore } from "@/lib/client/store";
 import { cancelReminders } from "@/lib/client/api";
 import { Icon } from "./Icon";
 import { duration } from "./VerdictCard";
+import { ProofPanel } from "./ProofPanel";
+
+const PROOF_KINDS = ["sign" as const, "ticket" as const, "car" as const];
 
 /** Public share page. All state lives in the URL – works for anyone, no account or database needed. */
 export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; home: string }) {
@@ -63,6 +66,7 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
       <a className="btn btn--ghost" href={googleMapsUrl(lat, lng)} target="_blank" rel="noopener">
         <Icon.Pin size={18} /> Google Maps
       </a>
+      {isMine && <ProofPanel lang={lang} kinds={PROOF_KINDS} spotId={mine?.id} />}
       {isMine && (
         <button className="btn btn--text" onClick={() => {
           if (mine) void cancelReminders(mine.id);

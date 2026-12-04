@@ -339,3 +339,15 @@ html { background: var(--cream); }
 .alt-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0.5px solid var(--line); border-radius: 12px; background: var(--cream-2); color: inherit; text-align: left; font-family: inherit; cursor: pointer; }
 .alt-row:active { background: var(--cream); }
 .zone-note { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--paper)7e6; border: 0.5px solid var(--line-strong); }
+
+/* disc helper, machine help, proof photos */
+.disc-row { display: flex; align-items: center; gap: 14px; margin: 8px 0 4px; }
+.disc-svg { width: 96px; height: 96px; flex: none; }
+.disc-time { font-size: 28px; font-weight: 650; letter-spacing: -0.02em; color: var(--ink); line-height: 1; }
+.proof { margin-top: 8px; box-shadow: none; background: var(--paper-2); }
+.proof-add { cursor: pointer; }
+.proof-add[aria-disabled="true"] { opacity: 0.5; pointer-events: none; }
+.proof-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.proof-list li { display: flex; flex-direction: column; gap: 4px; }
+.proof-list img { width: 100%; max-height: 220px; object-fit: contain; background: #111; border-radius: 12px; }
+.proof-btn { height: 34px; padding: 0 12px; font-size: 13px; }

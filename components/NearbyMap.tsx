@@ -25,6 +25,8 @@ import { ParkSheet } from "./ParkSheet";
 import { BAY_ICON } from "@/lib/osm/bay-icons";
 import { Icon } from "./Icon";
 import { PayExplainer } from "./PayExplainer";
+import { MachineHelp } from "./MachineHelp";
+import { DiscHelper } from "./DiscHelper";
 import { RentalNote } from "./RentalNote";
 import { ArrivalPrompt, type PromptContext } from "./ArrivalPrompt";
 import { findAlternatives, type Alt } from "@/lib/osm/alternatives";
@@ -462,7 +464,8 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     if (!selected || !at) return null;
     const near = nearestWays(cells, selected.lat, selected.lng, selected.r);
     const picked = near.filter((n, i) => i === 0 || n.way.n !== near[0].way.n).slice(0, 2);
-    const machine = nearestMachines(cells, selected.lat, selected.lng, 1)[0];
+    const machineList = nearestMachines(cells, selected.lat, selected.lng, 4);
+    const machine = machineList[0];
     const garages = lots
       .filter((l) => l.properties.k !== "bay")
       .map((l) => ({ p: l.properties, d: distanceM(selected.lat, selected.lng, l.geometry.coordinates[1], l.geometry.coordinates[0]) }))
@@ -476,7 +479,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         // what applies right now: that is what you save when you park
         nowSides: Object.fromEntries(answerSides(n.way, now ?? at, profile).map((a) => [a.side, a.verdict])) as Record<string, Verdict | null>,
       })),
-      machine, garages,
+      machine, machineList, garages,
       bay: showBays ? nearestBays(cells, selected.lat, selected.lng, 25)[0]?.bay : undefined,
     };
   }, [selected, cells, at, now, profile, lots, showBays]);
@@ -760,6 +763,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                         {c === "paid" && a.verdict?.requirements.some((r) => r.type === "ticket") && (
                           <PayExplainer lang={lang} source="map" machine={panel.machine && panel.machine.distM < 300 ? fmt(t.machine, { m: Math.round(panel.machine.distM) }) : null} />
                         )}
+                        {a.verdict?.discTime && <DiscHelper lang={lang} time={a.verdict.discTime} source="map" />}
                         {notes.map((n) => <div key={n} className="small" style={{ color: "var(--muted)" }}>{n}</div>)}
                         {hasRule && !wh.conflict && <div className="small why-src">{W.source}: {wh.source}</div>}
                         {rentalKind && <RentalNote lang={lang} kind={rentalKind} />}
@@ -788,6 +792,9 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
 
             {panel.machine && panel.machine.distM < 300 && (
               <div className="small row" style={{ gap: 8 }}><span className="swatch swatch--dot" style={{ ["--c" as string]: "#0f766e" }} aria-hidden />{fmt(t.machine, { m: Math.round(panel.machine.distM) })}</div>
+            )}
+            {panel.streets.some((st) => st.sides.some((a) => a.verdict?.requirements.some((r) => r.type === "ticket"))) && (
+              <MachineHelp lang={lang} machines={panel.machineList.map((m) => ({ distM: m.distM }))} />
             )}
             {alts.length > 0 && (
               <div className="stack" style={{ gap: 4 }}>

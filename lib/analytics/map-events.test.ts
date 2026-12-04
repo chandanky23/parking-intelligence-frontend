@@ -41,4 +41,12 @@ describe("alternative events", () => {
     for (const kind of ["free", "cheaper", "unmapped"]) expect(EVENT_SCHEMAS.map_alternative_tapped.safeParse({ kind }).success).toBe(true);
     expect(EVENT_SCHEMAS.map_alternative_tapped.safeParse({ kind: "other" }).success).toBe(false);
   });
+  it("accepts the help and proof events, with kinds only and no photo or place data", () => {
+    expect(EVENT_SCHEMAS.machine_help_opened.parse({ street: "x" })).toEqual({});
+    expect(EVENT_SCHEMAS.disc_help_opened.safeParse({ source: "map" }).success).toBe(true);
+    expect(EVENT_SCHEMAS.disc_help_opened.safeParse({ source: "park" }).success).toBe(false);
+    expect(EVENT_SCHEMAS.proof_added.parse({ kind: "machine", photo: "data:image/jpeg;base64,xx", lat: 52.5 })).toEqual({ kind: "machine" });
+    expect(EVENT_SCHEMAS.proof_added.safeParse({ kind: "selfie" }).success).toBe(false);
+    expect(EVENT_SCHEMAS.proof_shared.safeParse({ how: "download" }).success).toBe(true);
+  });
 });

@@ -2,6 +2,7 @@ import type { Dict } from "@/lib/i18n/de";
 import { fmt, formatDuration, smartTime, type Locale } from "@/lib/i18n/config";
 import type { ReadingKind, Requirement, Verdict } from "@/lib/rules/types";
 import { Icon } from "./Icon";
+import { DiscHelper } from "./DiscHelper";
 
 export const duration = formatDuration;
 
@@ -94,6 +95,7 @@ export function VerdictCard({
           <Icon.Clock size={16} /> {fmt(T.setDisc, { time: smartTime(lang, v.discTime, now) })}
         </p>
       )}
+      {v.discTime && <DiscHelper lang={lang} time={v.discTime} source="result" />}
       {v.canParkNow && v.nextChange && v.leaveBy !== v.nextChange.at && (
         <p className="small" style={{ margin: 0, color: "inherit", opacity: 0.85 }}>
           {fmt(T.changesAt, { time: time(v.nextChange.at) })} → {T[v.nextChange.status]}
