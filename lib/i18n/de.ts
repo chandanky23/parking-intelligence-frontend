@@ -158,6 +158,7 @@ const de = {
     garages: "Parkhäuser und Parkplätze in der Nähe",
     garage: "Parkhaus",
     carPark: "Parkplatz",
+    maxHeight: "max. Höhe {h} m",
     spaces: "{n} Plätze",
     spacesTotal: "{n} Plätze insgesamt (nicht frei)",
     scan: "Schild scannen, um sicher zu sein",

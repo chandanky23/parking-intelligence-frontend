@@ -6,6 +6,8 @@ import { LangSwitch } from "@/components/Chrome";
 import { ScanActions } from "@/components/ScanActions";
 import { Splash } from "@/components/Splash";
 import { ActiveSpot } from "@/components/ActiveSpot";
+import { HolidayBanner } from "@/components/HolidayBanner";
+import { SavedPlaces } from "@/components/SavedPlaces";
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
   const { lang } = await params;
@@ -40,6 +42,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
       </section>
 
       <div className="stack" style={{ gap: 12 }}>
+        <HolidayBanner lang={l} />
         <ActiveSpot lang={l} title={t.home.mySpots} until={t.home.spotUntil} />
         <ScanActions
           lang={lang}
@@ -48,6 +51,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           upload={t.home.upload}
           guide={t.signs.linkTitle}
         />
+        <SavedPlaces lang={l} />
       </div>
 
       <footer className="row small mt-auto" style={{ justifyContent: "space-between", paddingTop: 24, flexWrap: "wrap" }}>

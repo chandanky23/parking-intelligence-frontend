@@ -4,12 +4,15 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Dict } from "@/lib/i18n/de";
 import { fmt, smartTime, type Locale } from "@/lib/i18n/config";
-import { directionsUrl, googleMapsUrl } from "@/lib/client/geo";
+import { googleMapsUrl } from "@/lib/client/geo";
 import { spotStore } from "@/lib/client/store";
 import { cancelReminders } from "@/lib/client/api";
 import { Icon } from "./Icon";
 import { duration } from "./VerdictCard";
 import { ProofPanel } from "./ProofPanel";
+import { WalkBack } from "./WalkBack";
+import { WALK } from "@/lib/content/walk";
+import { track } from "@/lib/client/track";
 
 const PROOF_KINDS = ["sign" as const, "ticket" as const, "car" as const];
 
@@ -21,6 +24,7 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
   const until = q.get("u");
   const [now, setNow] = useState(() => new Date());
   const mine = spotStore.use();
+  const [walking, setWalking] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 15_000);
@@ -52,17 +56,20 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
         )}
       </section>
 
-      <iframe
-        title="Map"
-        src={osm}
-        loading="lazy"
-        style={{ width: "100%", height: 240, border: 0, borderRadius: "var(--r-md)", background: "var(--cream-2)" }}
-      />
-      <span className="small" style={{ marginTop: -8 }}>© OpenStreetMap</span>
-
-      <a className="btn btn--primary" href={directionsUrl(lat, lng)} target="_blank" rel="noopener">
-        <Icon.Map size={18} /> {t.navigate}
-      </a>
+      {walking ? <WalkBack lang={lang} lat={lat} lng={lng} /> : (
+        <>
+          <iframe
+            title="Map"
+            src={osm}
+            loading="lazy"
+            style={{ width: "100%", height: 240, border: 0, borderRadius: "var(--r-md)", background: "var(--cream-2)" }}
+          />
+          <span className="small" style={{ marginTop: -8 }}>© OpenStreetMap</span>
+          <button type="button" className="btn btn--primary" onClick={() => { setWalking(true); track("walk_back_started", {}); }}>
+            <Icon.Route size={18} /> {WALK[lang].start}
+          </button>
+        </>
+      )}
       <a className="btn btn--ghost" href={googleMapsUrl(lat, lng)} target="_blank" rel="noopener">
         <Icon.Pin size={18} /> Google Maps
       </a>

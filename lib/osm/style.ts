@@ -71,7 +71,7 @@ export function lotFeatures(cells: CellData[]): Pt[] {
   for (const c of cells) for (const l of c.lots) {
     if (seen.has(l.id)) continue;
     seen.add(l.id);
-    out.push({ type: "Feature", geometry: { type: "Point", coordinates: centre(decodePolyline(l.g)) }, properties: { id: l.id, k: l.k, n: l.n ?? "", cap: l.c ?? 0 } });
+    out.push({ type: "Feature", geometry: { type: "Point", coordinates: centre(decodePolyline(l.g)) }, properties: { id: l.id, k: l.k, n: l.n ?? "", cap: l.c ?? 0, mh: l.mh ?? 0 } });
   }
   return out;
 }

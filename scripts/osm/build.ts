@@ -9,7 +9,7 @@ import path from "node:path";
 import readline from "node:readline";
 import zlib from "node:zlib";
 import { convertBay } from "../../lib/osm/bays";
-import { convertLot, convertWay, type LotInfo, type SideInfo } from "../../lib/osm/convert";
+import { convertLot, convertWay, parseMaxHeight, type LotInfo, type SideInfo } from "../../lib/osm/convert";
 import { distanceM, encodePolyline, geohashEncode, pointInMultiPolygon, ringBounds } from "../../lib/osm/geo";
 import { DAY_LIST, mergeIntervals, toWindows, type Interval } from "../../lib/osm/hours";
 import { distToLine } from "../../lib/osm/query";
@@ -47,7 +47,7 @@ function cellsOf(points: [number, number][]): Set<string> {
 }
 
 type WayRec = { id: string; n?: string; g: string; s: Record<string, unknown>[] };
-type LotRec = { id: string; k: string; t: string; n?: string; c?: number; h?: string; z?: string; g: string; r: Regulation[]; u?: string[] };
+type LotRec = { id: string; k: string; t: string; n?: string; c?: number; h?: string; z?: string; g: string; r: Regulation[]; u?: string[]; mh?: number };
 type MachRec = { id: string; p: [number, number]; pay?: string[] };
 type BayRec = { id: string; k: "d" | "e"; p: [number, number]; c?: number };
 type Bay = { rec: LotRec; pts: [number, number][]; info: LotInfo; c: [number, number]; used: boolean };
@@ -69,6 +69,9 @@ async function main() {
   const bays: Bay[] = [];
   const cells = new Map<string, { ways: WayRec[]; lots: LotRec[]; machines: MachRec[]; bays: BayRec[] }>()
   const bayRecs: { rec: BayRec; station: boolean }[] = [];
+  // height limits are mostly mapped on the entrance, not on the car park itself
+  const garages: { rec: LotRec; pts: [number, number][] }[] = [];
+  const heights: { p: [number, number]; mh: number }[] = [];
   const cell = (k: string) => cells.get(k) ?? (cells.set(k, { ways: [], lots: [], machines: [], bays: [] }), cells.get(k)!);
 
   const st = {
@@ -107,6 +110,13 @@ async function main() {
       }
     }
 
+    // ── car park entrances: only their height limit matters
+    if (p.amenity === "parking_entrance") {
+      const mh = parseMaxHeight(p.maxheight);
+      if (mh && g.type === "Point") heights.push({ p: [g.coordinates[1], g.coordinates[0]], mh });
+      continue;
+    }
+
     // ── ticket machines
     if (p.vending === "parking_tickets" && g.type === "Point") {
       const [x, y] = g.coordinates as number[];
@@ -129,6 +139,9 @@ async function main() {
       inc(st.lots, `${info.kind}:${info.type}`);
       if (info.unsure.length) st.lotsUnsure++;
       if (info.kind === "bay") { bays.push({ rec, pts, info, c: centroid(pts), used: false }); continue; }
+      const mh = parseMaxHeight(p.maxheight);
+      if (mh) rec.mh = mh;
+      garages.push({ rec, pts });
       for (const c of cellsOf(pts)) cell(c).lots.push(rec);
       continue;
     }
@@ -144,6 +157,17 @@ async function main() {
       const official = zones.find((z) => m[1] >= z.bounds[0] && m[1] <= z.bounds[2] && m[0] >= z.bounds[1] && m[0] <= z.bounds[3] && pointInMultiPolygon(m[1], m[0], z.polys));
       pending.push({ id: f.id, info, pts, official });
     }
+  }
+
+  // an entrance belongs to the nearest car park within 30 m; with several limits the lowest one counts
+  for (const h of heights) {
+    let best: LotRec | null = null, dist = 30;
+    for (const g of garages) {
+      if (Math.abs(g.pts[0][0] - h.p[0]) > 0.006 || Math.abs(g.pts[0][1] - h.p[1]) > 0.009) continue;
+      const d = g.pts.length > 1 ? distToLine(h.p[0], h.p[1], g.pts).dist : distanceM(h.p[0], h.p[1], g.pts[0][0], g.pts[0][1]);
+      if (d < dist) { dist = d; best = g.rec; }
+    }
+    if (best) best.mh = Math.min(best.mh ?? 99, h.mh);
   }
 
   // special bays: an EV bay right next to a charging station is the same place, keep the station only
@@ -288,6 +312,8 @@ async function main() {
   for (const [k, n] of top(st.unsure)) console.log(`    ${String(n).padStart(5)}  ${k}`);
   console.log(`car parks / garages / bays: ${JSON.stringify(Object.fromEntries(top(st.lots, 10)))} (unreadable tags: ${st.lotsUnsure})`);
   console.log(`ticket machines: ${st.machines}`);
+  const gar = garages.filter((g) => g.rec.k === "garage");
+  console.log(`height limits: garages with one ${gar.filter((g) => g.rec.mh).length} / ${gar.length}`);
   console.log(`special bays: ${JSON.stringify(Object.fromEntries(st.bays))} (EV bays dropped because a charging station is within 12 m: ${st.baysNearStation})`);
   console.log("\n── cross-check with Berlin's official parking zones ──");
   console.log(`segments inside an official zone: ${st.waysInZone} (of which OSM says paid: ${st.waysInZoneWithFee})`);

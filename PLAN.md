@@ -597,3 +597,10 @@ EU-wide lever: under the ITS Directive, every member state runs a **National Acc
 - ✅ **Parking disc helper** (`lib/content/disc.ts`, `components/DiscHelper.tsx`): a drawn disc with the arrow at the next half hour, plus the four rules that cost fines (blue-white only, next half hour, no turning forward, readable). Shown on scan results and map cards that need a disc. Source: ADAC.
 - ✅ **Proof photos** (`lib/client/proof.ts`, `components/ProofPanel.tsx`): sign / ticket / machine / car photos with date, time and (with location consent) place burned in. IndexedDB on the phone only, 30 days, max 24, shareable. The time is the phone's clock: a memory aid, not an official record (stated in the UI). In Park here, the spot page and the machine help.
 - Reminders before expiry already existed (ReminderPanel).
+
+## Holiday, height, walk, cost and saved places (2026-12-04)
+- ✅ **Holiday banner** (`lib/content/holiday.ts`): home and map (map follows the chosen time). Says many paid hours don't apply, not all; bans can still apply.
+- ✅ **Garage height limits**: `maxheight` from car parks and their entrances (nearest car park within 30 m, lowest value). 153 of 1,543 garages had one on 2026-12-04; nothing is shown when unknown.
+- ✅ **Walk back to the car** (`components/WalkBack.tsx`, `/api/route?mode=foot`): own map, foot route, live distance. Replaces the Google directions button.
+- ✅ **Machine or app cost** (`lib/content/fees.ts`): providers' Germany-wide published fees as of 2026-12-04; re-check them now and then. PayByPhone publishes none.
+- ✅ **Saved places** (`lib/osm/places.ts`, `components/SavedPlaces.tsx`): on the device only, max 5, zone changes shown when the app is opened. No push (that would need places stored on the server).

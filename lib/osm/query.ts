@@ -13,7 +13,7 @@ import { decodePolyline, distanceM } from "./geo";
  */
 export interface SideRec { d: "l" | "r"; t: string; o?: string; z?: string; oz?: string; r: Regulation[]; u?: string[]; eur?: number[]; x?: 1 | 2; ro?: TimeWindow[]; s?: "official" | "bay" }
 export interface WayRec { id: string; n?: string; g: string; s: SideRec[] }
-export interface LotRec { id: string; k: string; t: string; n?: string; c?: number; h?: string; z?: string; g: string; r: Regulation[]; u?: string[] }
+export interface LotRec { id: string; k: string; t: string; n?: string; c?: number; h?: string; z?: string; g: string; r: Regulation[]; u?: string[]; mh?: number }
 export interface MachRec { id: string; p: [number, number]; pay?: string[] }
 /** k d = disabled bay, e = EV charging; p position [lat, lng]; c number of spaces when tagged */
 export interface BayRec { id: string; k: "d" | "e"; p: [number, number]; c?: number }

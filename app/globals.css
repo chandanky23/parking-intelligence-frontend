@@ -338,7 +338,7 @@ html { background: var(--cream); }
 /* free or cheaper nearby, new-zone notice */
 .alt-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0.5px solid var(--line); border-radius: 12px; background: var(--cream-2); color: inherit; text-align: left; font-family: inherit; cursor: pointer; }
 .alt-row:active { background: var(--cream); }
-.zone-note { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--paper)7e6; border: 0.5px solid var(--line-strong); }
+.zone-note { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--paper-2); border: 0.5px solid var(--line-strong); }
 
 /* disc helper, machine help, proof photos */
 .disc-row { display: flex; align-items: center; gap: 14px; margin: 8px 0 4px; }
@@ -351,3 +351,9 @@ html { background: var(--cream); }
 .proof-list li { display: flex; flex-direction: column; gap: 4px; }
 .proof-list img { width: 100%; max-height: 220px; object-fit: contain; background: #111; border-radius: 12px; }
 .proof-btn { height: 34px; padding: 0 12px; font-size: 13px; }
+
+.walk-map { width: 100%; height: 320px; border-radius: var(--r-md); overflow: hidden; background: var(--cream-2); }
+.cost { width: 100%; border-collapse: collapse; }
+.cost th { text-align: left; font-weight: 500; padding: 3px 0; }
+.cost td { text-align: right; padding: 3px 0; white-space: nowrap; }
+.cost tr + tr { border-top: 0.5px solid var(--line-strong); }

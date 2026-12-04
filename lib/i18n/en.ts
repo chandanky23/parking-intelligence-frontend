@@ -160,6 +160,7 @@ const en: Dict = {
     garages: "Garages and car parks nearby",
     garage: "Garage",
     carPark: "Car park",
+    maxHeight: "max. height {h} m",
     spaces: "{n} spaces",
     spacesTotal: "{n} spaces in total (not free right now)",
     scan: "Scan the sign to be sure",

@@ -7,7 +7,7 @@ mkdir -p data/osm
 curl -fL -o data/osm/berlin-latest.osm.pbf https://download.geofabrik.de/europe/germany/berlin-latest.osm.pbf
 osmium tags-filter data/osm/berlin-latest.osm.pbf \
   w/parking:both,parking:left,parking:right,parking:lane:both,parking:lane:left,parking:lane:right \
-  nwr/amenity=parking,parking_space,charging_station nwr/vending=parking_tickets -o data/osm/parking.osm.pbf --overwrite
+  nwr/amenity=parking,parking_space,parking_entrance,charging_station nwr/vending=parking_tickets -o data/osm/parking.osm.pbf --overwrite
 osmium export data/osm/parking.osm.pbf -f geojsonseq -u type_id -o data/osm/parking.geojsonseq --overwrite
 rm -f data/osm/zones.json   # refresh the official zones as well
 npx tsx scripts/osm/build.ts

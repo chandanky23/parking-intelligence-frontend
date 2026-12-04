@@ -17,6 +17,7 @@ import { explainSide } from "@/lib/osm/why";
 import { WHY } from "@/lib/content/why";
 import { isInformative, summarize, wayTimelines, type Segment } from "@/lib/osm/timeline";
 import { isDarkNow } from "@/lib/client/theme";
+import { STYLE_DARK, STYLE_LIGHT, liftDarkBase } from "@/lib/client/map-style";
 import { CLASS_COLOR, classify, bayFeatures, lotFeatures, machineFeatures, type Line, type ParkClass } from "@/lib/osm/style";
 import type { Verdict } from "@/lib/rules/types";
 import type { Place } from "@/lib/server/geocode";
@@ -28,6 +29,10 @@ import { PayExplainer } from "./PayExplainer";
 import { MachineHelp } from "./MachineHelp";
 import { DiscHelper } from "./DiscHelper";
 import { RentalNote } from "./RentalNote";
+import { holidayNotice } from "@/lib/content/holiday";
+import { PLACES } from "@/lib/content/places";
+import { MAX_PLACES, placesStore } from "@/lib/client/places";
+import { zoneAt } from "@/lib/osm/places";
 import { ArrivalPrompt, type PromptContext } from "./ArrivalPrompt";
 import { findAlternatives, type Alt } from "@/lib/osm/alternatives";
 import { zoneNotice, type ZoneRow } from "@/lib/osm/zonenew";
@@ -35,8 +40,6 @@ import { readPending, clearPending } from "@/lib/drive/pending";
 import { useDrive } from "./useDrive";
 import { formatKm, formatMin } from "@/lib/drive/route";
 
-const STYLE_LIGHT = "https://tiles.openfreemap.org/styles/positron";
-const STYLE_DARK = "https://tiles.openfreemap.org/styles/dark";
 const BERLIN: [number, number] = [13.405, 52.52];
 const MIN_ZOOM = 13.5;
 const MAX_CELLS = 24;
@@ -48,41 +51,6 @@ const W: [number, number][] = [[13, 3], [15, 4.5], [16, 6], [17, 8], [18, 10], [
 const O: [number, number][] = [[13, 3], [15, 5], [16, 8], [17, 12], [18, 19], [19, 31], [20, 49], [22, 110]];
 const stops = (a: [number, number][], k = 1) => ["interpolate", ["linear"], ["zoom"], ...a.flatMap(([z, v]) => [z, v * k])];
 const colorFor = (dark: boolean) => ["match", ["get", "c"], ...Object.entries({ ...CLASS_COLOR, ...(dark ? { unclear: "#94a3b8" } : {}) }).flat(), dark ? "#94a3b8" : "#475569"];
-
-/** OpenFreeMap's dark style is near-black everywhere, so roads, buildings and names vanish beside the bright parking lines. Lift the base map's greys (the parking lines stay as they are). */
-const DARK_BASE: Record<string, [string, string][]> = {
-  background: [["background-color", "#20232a"]],
-  landuse_residential: [["fill-color", "#252830"]],
-  landuse_park: [["fill-color", "#27352d"]],
-  landcover_wood: [["fill-color", "#27352d"]],
-  water: [["fill-color", "#17283a"]],
-  waterway: [["line-color", "#17283a"]],
-  building: [["fill-color", "#30343d"], ["fill-outline-color", "#454a55"]],
-  highway_path: [["line-color", "#5a606c"]],
-  highway_minor: [["line-color", "#575d69"]],
-  highway_major_casing: [["line-color", "#6b7280"]],
-  highway_major_inner: [["line-color", "#4a505b"]],
-  highway_major_subtle: [["line-color", "#4a505b"]],
-  highway_motorway_casing: [["line-color", "#6b7280"]],
-  highway_motorway_subtle: [["line-color", "#4a505b"]],
-  railway: [["line-color", "#5a606c"]],
-  railway_minor: [["line-color", "#5a606c"]],
-  railway_transit: [["line-color", "#5a606c"]],
-  highway_name_other: [["text-color", "#c4c8d0"], ["text-halo-color", "#15171c"]],
-  highway_name_motorway: [["text-color", "#c4c8d0"], ["text-halo-color", "#15171c"]],
-  water_name: [["text-color", "#8aa4bd"], ["text-halo-color", "#15171c"]],
-};
-function liftDarkBase(map: MLMap) {
-  for (const [id, props] of Object.entries(DARK_BASE)) {
-    if (!map.getLayer(id)) continue;
-    for (const [k, v] of props) map.setPaintProperty(id, k as "background-color", v);
-  }
-  for (const id of ["place_other", "place_suburb", "place_village", "place_town", "place_city", "place_city_large"]) {
-    if (!map.getLayer(id)) continue;
-    map.setPaintProperty(id, "text-color", "#c4c8d0");
-    map.setPaintProperty(id, "text-halo-color", "#15171c");
-  }
-}
 
 function addStreetLayers(map: MLMap, before?: string, dark = false) {
   const COLOR = colorFor(dark);
@@ -177,6 +145,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const [searchErr, setSearchErr] = useState(false);
   const [parkFor, setParkFor] = useState<{ verdict: Verdict; lat: number; lng: number } | null>(null);
   const spot = spotStore.use();
+  const places = placesStore.use();
   const carRef = useRef<Marker | null>(null);
   const drive = useDrive({ map: mapRef, ready, setYou });
   const driving = useRef(false);
@@ -581,6 +550,16 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     return () => clearTimeout(id);
   }, [ready]);
 
+  // "save this place": kept on the device, the home page reports zone changes there
+  const savedHere = selected ? places.find((p) => distanceM(p.lat, p.lng, selected.lat, selected.lng) < 30) : undefined;
+  const toggleSaved = () => {
+    if (!selected || !panel) return;
+    if (savedHere) return placesStore.write(places.filter((p) => p.id !== savedHere.id));
+    if (places.length >= MAX_PLACES) return;
+    placesStore.write([...places, { id: crypto.randomUUID(), label: panel.streets[0]?.name ?? t.unnamed, lat: selected.lat, lng: selected.lng, zone: zoneAt(cells, selected.lat, selected.lng) }]);
+    track("place_saved", {});
+  };
+
   const goDrive = () => {
     if (!selected || !panel) return;
     const st = panel.streets[0];
@@ -668,6 +647,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
           </div>
         )}
         <div className="map-sheet-body">
+        {dayISO && holidayNotice(dayISO, lang) && <p className="small zone-note" role="status">{holidayNotice(dayISO, lang)}</p>}
         {zoomedOut && <p className="small">{t.zoomIn}</p>}
         {outside && !zoomedOut && <p className="small">{t.outside}</p>}
         {dataError && (
@@ -677,8 +657,11 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
 
         {panel && at && (
           <div className="stack" style={{ gap: 12 }}>
-            <div className="row drive-row">
+            <div className="row drive-row" style={{ flexWrap: "wrap" }}>
               <button type="button" className="btn btn--soft drive-btn" onClick={goDrive}><Icon.Route size={16} /> {t.drive}</button>
+              <button type="button" className="btn btn--soft drive-btn" aria-pressed={!!savedHere} disabled={!savedHere && places.length >= MAX_PLACES} onClick={toggleSaved}>
+                <Icon.Pin size={16} /> {savedHere ? `${PLACES[lang].saved} ✓` : places.length >= MAX_PLACES ? PLACES[lang].full : PLACES[lang].save}
+              </button>
               {stats && <span className="small grow">{fmt(t.outStats, { y: stats.yes, n: stats.n })}</span>}
             </div>
             {panel.bay && (
@@ -761,7 +744,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                         {wh.text && <div className="small why"><b>{W.why}:</b> {wh.text}</div>}
                         {d && a.verdict && details.length > 0 && <div className="small" style={{ color: "var(--muted)" }}>{details.join(" · ")}</div>}
                         {c === "paid" && a.verdict?.requirements.some((r) => r.type === "ticket") && (
-                          <PayExplainer lang={lang} source="map" machine={panel.machine && panel.machine.distM < 300 ? fmt(t.machine, { m: Math.round(panel.machine.distM) }) : null} />
+                          <PayExplainer lang={lang} source="map" eur={a.eur?.length ? Math.max(...a.eur) : undefined} machine={panel.machine && panel.machine.distM < 300 ? fmt(t.machine, { m: Math.round(panel.machine.distM) }) : null} />
                         )}
                         {a.verdict?.discTime && <DiscHelper lang={lang} time={a.verdict.discTime} source="map" />}
                         {notes.map((n) => <div key={n} className="small" style={{ color: "var(--muted)" }}>{n}</div>)}
@@ -828,7 +811,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                   <div key={String(g.p.id)} className="small row" style={{ gap: 8 }}>
                     <span className="swatch swatch--dot" style={{ ["--c" as string]: "#1d4ed8" }} aria-hidden />
                     <span className="grow">{String(g.p.n) || (g.p.k === "garage" ? t.garage : t.carPark)}{Number(g.p.cap) ? ` · ${fmt(t.spacesTotal, { n: Number(g.p.cap) })}` : ""}</span>
-                    <span>{Math.round(g.d)} m</span>
+                    <span>{Number(g.p.mh) ? `${fmt(t.maxHeight, { h: Number(g.p.mh).toLocaleString(lang === "de" ? "de-DE" : "en-GB") })} · ` : ""}{Math.round(g.d)} m</span>
                   </div>
                 ))}
               </div>

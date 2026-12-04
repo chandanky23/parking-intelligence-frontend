@@ -4,7 +4,7 @@ import type { DriverProfile, SignReading } from "@/lib/rules/types";
 import { safeLocal, safeSession } from "./safe-storage";
 
 /** Tiny typed localStorage store with cross-component subscriptions. */
-function createStore<T>(key: string, fallback: T) {
+export function createStore<T>(key: string, fallback: T) {
   const listeners = new Set<() => void>();
   let cache: { raw: string | null; value: T } | null = null;
 

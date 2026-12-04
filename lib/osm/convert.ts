@@ -180,6 +180,14 @@ export interface LotInfo {
 }
 
 /** amenity=parking features: garages, car parks, and street bays mapped as separate areas. */
+/** A mapped height limit in metres: "2", "2.1", "1,9 m", "2m". Anything else (feet, "default", ranges) -> undefined, never guessed. */
+export function parseMaxHeight(v: string | undefined): number | undefined {
+  const m = /^\s*(\d(?:[.,]\d{1,2})?)\s*m?\s*$/i.exec(v ?? "");
+  if (!m) return undefined;
+  const n = Number(m[1].replace(",", "."));
+  return n >= 1.5 && n <= 5 ? n : undefined;
+}
+
 export function convertLot(tags: Record<string, string>): LotInfo {
   const type = tags.parking ?? "unspecified";
   const kind: LotKind = type === "multi-storey" || type === "underground" ? "garage" : type === "surface" || type === "unspecified" ? "lot" : "bay";
