@@ -630,6 +630,15 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   );
   const spotShown = navigating ? drive.picked ?? options[0] ?? null : null;
   const spotMarker = useRef<Marker | null>(null);
+  // how tall the driving footer is, so the map credit stays visible above it
+  const dockRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const dock = dockRef.current, host = dock?.parentElement;
+    if (!dock || !host) return;
+    const watch = new ResizeObserver(() => host.style.setProperty("--dock-h", `${dock.querySelector<HTMLElement>(".dp")?.offsetHeight ?? 0}px`));
+    watch.observe(dock);
+    return () => { watch.disconnect(); host.style.removeProperty("--dock-h"); };
+  }, [navigating]);
   useEffect(() => {
     const m = mapRef.current, ml = mlRef.current;
     if (!m || !ml || !ready) return;
@@ -962,7 +971,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         </div>
       )}
       {navigating && (
-        <div className="dp-dock">
+        <div className="dp-dock" ref={dockRef}>
           <div className="nav-float">
             {drive.phase === "active" && drive.street && <span className="nav-street">{drive.street}</span>}
             {!drive.following && drive.phase === "active" && <button className="btn nav-recentre" onClick={drive.recentre}>{NAV[lang].recentre}</button>}

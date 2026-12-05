@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bearing, currentStreet, nextTurn, roadBearing } from "./nav";
+import { bearing, currentStreet, nextTurn, roadBearing, onRoad } from "./nav";
 import { parseOsrm, type LngLat } from "./route";
 
 const line: LngLat[] = [[13.4, 52.5], [13.41, 52.5], [13.41, 52.51]];
@@ -31,5 +31,19 @@ describe("driving view", () => {
   it("names the current street", () => {
     expect(currentStreet(route, 52.5, 13.405)).toBe("Westweg");
     expect(currentStreet(route, 52.505, 13.41)).toBe("Nordweg");
+  });
+});
+
+describe("onRoad", () => {
+  const road: [number, number][] = [[13.4, 52.5], [13.4, 52.502]]; // due north
+  const beside = 13.4 - 20 / (111_320 * Math.cos(52.501 * (Math.PI / 180))); // 20 m west
+  it("draws the car on the route when close and going its way", () => {
+    expect(onRoad(road, 52.501, beside, 10).lng).toBeCloseTo(13.4, 6);
+    expect(onRoad(road, 52.501, beside, null).lng).toBeCloseTo(13.4, 6);
+  });
+  it("keeps the raw position when driving across or against it, or far away", () => {
+    expect(onRoad(road, 52.501, beside, 90).lng).toBe(beside);
+    expect(onRoad(road, 52.501, beside, 180).lng).toBe(beside);
+    expect(onRoad(road, 52.501, 13.401, 0).lng).toBe(13.401);
   });
 });

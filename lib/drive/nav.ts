@@ -35,3 +35,23 @@ export function currentStreet(route: Route, lat: number, lng: number): string {
   for (const s of route.steps ?? []) if (alongOf(route, s) <= here + 8 && s.type !== "arrive") name = s.name;
   return name;
 }
+
+/**
+ * Where to draw the car. Phone GPS in a city is often 10–30 m beside the road, so close to the route and going its
+ * way we draw it on the line. Anywhere else the raw position is the honest one.
+ */
+export function onRoad(coords: LngLat[], lat: number, lng: number, heading: number | null, max = 30): { lat: number; lng: number } {
+  const c = Math.cos(lat * (Math.PI / 180));
+  let best = max, found = { lat, lng };
+  for (let i = 0; i < coords.length - 1; i++) {
+    const a = coords[i], b = coords[i + 1];
+    const dx = (b[0] - a[0]) * c, dy = b[1] - a[1], len2 = dx * dx + dy * dy;
+    if (!len2) continue;
+    if (heading !== null && Math.abs(((bearing(a, b) - heading + 540) % 360) - 180) > 60) continue;
+    const t = Math.max(0, Math.min(1, ((lng - a[0]) * c * dx + (lat - a[1]) * dy) / len2));
+    const p = { lng: a[0] + t * (b[0] - a[0]), lat: a[1] + t * (b[1] - a[1]) };
+    const off = Math.hypot((p.lng - lng) * c, p.lat - lat) * 111_320;
+    if (off <= best) { best = off; found = p; }
+  }
+  return found;
+}

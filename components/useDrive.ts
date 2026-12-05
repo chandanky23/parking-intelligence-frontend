@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import type { GeoJSONSource, Map as MLMap, Marker } from "maplibre-gl";
 import { createArrival } from "@/lib/drive/arrival";
 import { progress, type Route } from "@/lib/drive/route";
-import { currentStreet, nextTurn, roadBearing, type Turn } from "@/lib/drive/nav";
+import { currentStreet, nextTurn, onRoad, roadBearing, type Turn } from "@/lib/drive/nav";
 import { getPosition } from "@/lib/client/geo";
 import { track } from "@/lib/client/track";
 import { savePending } from "@/lib/drive/pending";
@@ -19,7 +19,7 @@ type Err = "noroute" | "loc" | null;
 function carElement(): HTMLElement {
   const el = document.createElement("div");
   el.className = "nav-car";
-  el.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 3 19 20 12 16.5 5 20Z" fill="currentColor"/></svg>';
+  el.innerHTML = '<svg viewBox="0 0 24 24" width="52" height="52" aria-hidden="true"><path d="M12 2.5 20 21 12 17 4 21Z" fill="currentColor" stroke="var(--car-edge)" stroke-width="2" stroke-linejoin="round"/></svg>';
   return el;
 }
 
@@ -54,6 +54,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
   const car = useRef<Marker | null>(null);
   const here = useRef<{ lat: number; lng: number } | null>(null);
   const heading = useRef(0);
+  const glide = useRef(0);
   const northUp = useRef(false);
   const [phase, setPhase] = useState<DrivePhase>("idle");
   const [target, setTarget] = useState<DriveTarget | null>(null);
@@ -98,26 +99,47 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
   const follow = useCallback(() => {
     const m = mapRef.current, at = here.current;
     if (!m || !at) return;
-    m.easeTo({ center: [at.lng, at.lat], zoom: 17.5, pitch: northUp.current ? 0 : 55, bearing: northUp.current ? 0 : heading.current, padding: { top: Math.round(m.getContainer().clientHeight * 0.3), bottom: 120, left: 0, right: 0 }, duration: 800 });
+    // the car sits in the middle of what the footer leaves visible
+    const footer = m.getContainer().parentElement?.querySelector<HTMLElement>(".dp")?.offsetHeight ?? 0;
+    // same duration and pace as the car, so it stays at one spot on the screen instead of running ahead
+    m.easeTo({ easing: (t) => t, center: [at.lng, at.lat], zoom: 17.5, pitch: northUp.current ? 0 : 55, bearing: northUp.current ? 0 : heading.current, padding: { top: Math.round(m.getContainer().clientHeight * 0.3), bottom: footer, left: 0, right: 0 }, duration: 800 });
   }, [mapRef]);
+
+  /** Slide the car to its new place. */
+  const moveCar = useCallback((to: { lat: number; lng: number }) => {
+    const marker = car.current;
+    if (!marker) return;
+    cancelAnimationFrame(glide.current);
+    const from = marker.getLngLat(), began = performance.now();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { marker.setLngLat([to.lng, to.lat]); return; }
+    const step = (now: number) => {
+      const t = Math.max(0, Math.min(1, (now - began) / 800));
+      marker.setLngLat([from.lng + (to.lng - from.lng) * t, from.lat + (to.lat - from.lat) * t]);
+      if (t < 1) glide.current = requestAnimationFrame(step);
+    };
+    glide.current = requestAnimationFrame(step);
+  }, []);
 
   /** Move the car, turn the map and update what the driver reads. */
   const drivePosition = useCallback((at: { lat: number; lng: number }, gps: { heading: number | null; speed: number | null }) => {
-    here.current = at;
     const r = routeRef.current;
     const moving = (gps.speed ?? 0) > 1.5 && gps.heading !== null && Number.isFinite(gps.heading);
     heading.current = (moving ? gps.heading : r ? roadBearing(r.coords, at.lat, at.lng) : null) ?? heading.current;
     setFacing(heading.current);
+    // drawn on the road; distances, rerouting and arrival keep using the real fix
+    const shown = r ? onRoad(r.coords, at.lat, at.lng, moving ? gps.heading : null) : at;
+    here.current = shown;
     const m = mapRef.current, lib = mlRef.current;
     if (m && lib) {
-      car.current ??= new lib.Marker({ element: carElement(), rotationAlignment: "map", pitchAlignment: "viewport" }).setLngLat([at.lng, at.lat]).addTo(m);
-      car.current.setLngLat([at.lng, at.lat]).setRotation(heading.current);
+      car.current ??= new lib.Marker({ element: carElement(), rotationAlignment: "map", pitchAlignment: "viewport" }).setLngLat([shown.lng, shown.lat]).addTo(m);
+      car.current.setRotation(heading.current);
+      moveCar(shown);
     }
     setTurn(r ? nextTurn(r, at.lat, at.lng) : null);
     setStreet(r ? currentStreet(r, at.lat, at.lng) : "");
     setKmh(gps.speed !== null && gps.speed >= 0 ? Math.round(gps.speed * 3.6) : null);
     if (Date.now() > resting.current) { setFollowing(true); follow(); }
-  }, [follow, mapRef, mlRef]);
+  }, [follow, mapRef, mlRef, moveCar]);
 
   const recentre = useCallback(() => { resting.current = 0; setFollowing(true); follow(); }, [follow]);
 
@@ -126,6 +148,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
 
   /** Back to the normal flat, north-up map. */
   const leaveDriveView = useCallback(() => {
+    cancelAnimationFrame(glide.current);
     car.current?.remove();
     car.current = null;
     setTurn(null);
