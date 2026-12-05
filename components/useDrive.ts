@@ -23,6 +23,8 @@ function carElement(): HTMLElement {
   return el;
 }
 
+const SPOT_ARRIVE_M = 20;
+
 const EMPTY = { type: "FeatureCollection", features: [] } as never;
 const line = (r: Route | null) => (r ? ({ type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.coords } }] } as never) : EMPTY);
 
@@ -233,7 +235,8 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     const goal: DriveTarget = option ? { lat: option.lat, lng: option.lng, place: option.wayId ?? null, side: option.side ?? null, name: option.name ?? dest.name } : dest;
     goalRef.current = goal;
     setPicked(option);
-    arrival.current = createArrival(goal);
+    // a spot is often only 40 m ahead: the usual 45 m would call that arrived the moment it is chosen
+    arrival.current = createArrival(goal, option ? { arriveM: SPOT_ARRIVE_M } : {});
     offCount.current = 0;
     const job = ++routeJob.current;
     if (!from) return;

@@ -129,6 +129,8 @@ export function DrivePanel({ lang, phase, turn, destName, left, arriveAt, rerout
             <div className="dp-road">{P.arrived}<span>{destName}</span></div>
           ) : (
             <>
+              {/* the arrow and street below now lead to the spot, not the destination: say so first */}
+              {picked && <div className="dp-tag">{P.toSpot}</div>}
               <div className="dp-turn" role="status">
                 {turn && !rerouting && <TurnArrow turn={turn} />}
                 {turn && !rerouting && <b>{formatKm(turn.inM, lang)}</b>}
@@ -142,7 +144,7 @@ export function DrivePanel({ lang, phase, turn, destName, left, arriveAt, rerout
           <div className="dp-foot">
             {!arrived && (
               <div className="dp-eta">
-                <span>{picked ? `${P.toSpot} · ${destName}` : left && !rerouting ? `${formatMin(left.s)} · ${formatKm(left.m, lang)} · ${fmt(NAV[lang].arrive, { t: arriveAt })}` : destName}</span>
+                <span>{left && !rerouting ? `${formatMin(left.s)} · ${formatKm(left.m, lang)} · ${fmt(NAV[lang].arrive, { t: arriveAt })}` : destName}</span>
                 {keepOnText && <span>{keepOnText}</span>}
               </div>
             )}

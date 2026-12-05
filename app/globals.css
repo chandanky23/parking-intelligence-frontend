@@ -436,7 +436,7 @@ a.pill { text-decoration: none; color: inherit; }
 .dp-dock { position: absolute; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; z-index: 6; font-family: var(--font-road), var(--font-geist), sans-serif; }
 .dp { background: var(--deck); color: #fff; border-top: 3px solid #fff; border-radius: 14px 14px 0 0; padding: 10px 12px calc(var(--safe-b) + 8px); box-shadow: var(--shadow-lg); }
 .dp-in { display: flex; gap: 8px; }
-.dp[data-parking="true"] .dp-in { height: 184px; }
+.dp[data-parking="true"] .dp-in { min-height: 184px; }
 .dp[data-open="true"] .dp-in { height: 224px; }
 .dp-dest, .dp-park { min-width: 0; transition: flex-basis 0.3s ease; }
 .dp-dest { flex: 1 1 100%; display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 4px; overflow: hidden; }
@@ -476,6 +476,11 @@ a.pill { text-decoration: none; color: inherit; }
 .dp-top > svg { width: 28px; height: 28px; flex: none; color: var(--lime); }
 .dp-top > b { font-size: 22px; white-space: nowrap; }
 .dp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* beside the parking column there is no room for text next to the buttons: time on top, buttons below */
+.dp[data-parking="true"][data-open="false"] .dp-foot { flex-direction: column; align-items: stretch; gap: 6px; }
+.dp[data-parking="true"][data-open="false"] .dp-actions { justify-content: flex-end; }
+.dp-tag { align-self: flex-start; background: var(--lime); color: #0e1b4d; border-radius: 4px; padding: 1px 6px; font-size: 13px; font-weight: 700; text-transform: uppercase; }
+.dp[data-open="true"] .dp-tag { font-size: 10px; }
 .dp-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 4px 16px; border: 2px solid #fff; border-radius: 6px; background: transparent; color: #fff; font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; }
 .dp-btn--solid { background: #fff; color: #0e1b4d; }
 .dp-row { flex: 1; min-height: 0; width: 100%; display: grid; grid-template-columns: auto 1fr; grid-auto-rows: min-content; align-content: center; align-items: center; column-gap: 5px; row-gap: 3px; padding: 2px 6px; border: 0; border-radius: 6px; background: #fff; color: #0e1424; font: inherit; text-align: left; cursor: pointer; overflow: hidden; }

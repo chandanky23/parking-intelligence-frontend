@@ -630,6 +630,10 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   );
   const spotShown = navigating ? drive.picked ?? options[0] ?? null : null;
   const spotMarker = useRef<Marker | null>(null);
+  // the white pin is the destination for the whole drive; choosing a spot must not look like moving it
+  useEffect(() => {
+    if (navigating && drive.target) markerRef.current?.setLngLat([drive.target.lng, drive.target.lat]);
+  }, [navigating, drive.target, drive.picked]);
   // how tall the driving footer is, so the map credit stays visible above it
   const dockRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

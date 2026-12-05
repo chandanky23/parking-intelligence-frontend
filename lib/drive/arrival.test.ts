@@ -75,3 +75,13 @@ describe("arrival", () => {
     expect(a.phase).toBe("driving");
   });
 });
+
+describe("arrival at a chosen spot", () => {
+  const spot = { lat: 52.5, lng: 13.4 };
+  const north = (m: number, t: number) => ({ lat: 52.5 + m / 111_320, lng: 13.4, t, speed: 5 });
+  it("a spot 40 m ahead is not reached until the car gets there", () => {
+    const a = createArrival(spot, { arriveM: 20 });
+    expect(a.push(north(40, 0))).toEqual([]);
+    expect(a.push(north(15, 5000))).toEqual([{ type: "arrived" }]);
+  });
+});
