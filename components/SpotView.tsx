@@ -12,6 +12,7 @@ import { Icon } from "./Icon";
 import { duration } from "./VerdictCard";
 import { ProofPanel } from "./ProofPanel";
 import { WalkBack } from "./WalkBack";
+import { StaticSpot } from "./StaticSpot";
 import { WALK } from "@/lib/content/walk";
 import { track } from "@/lib/client/track";
 
@@ -36,9 +37,9 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
     return <p className="lead center">{t.invalid}</p>;
   }
 
+  const openWalk = () => { setWalking(true); track("walk_back_started", {}); };
   const left = until ? Math.round((new Date(until).getTime() - now.getTime()) / 60000) : null;
   const isMine = mine && Math.abs(mine.lat - lat) < 1e-5 && Math.abs(mine.lng - lng) < 1e-5;
-  const osm = `https://www.openstreetmap.org/export/embed.html?bbox=${lng - 0.003},${lat - 0.0018},${lng + 0.003},${lat + 0.0018}&layer=mapnik&marker=${lat},${lng}`;
 
   return (
     <div className="stack" style={{ gap: 14 }}>
@@ -57,20 +58,12 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
         )}
       </section>
 
-      {walking ? <WalkBack lang={lang} lat={lat} lng={lng} /> : (
-        <>
-          <iframe
-            title="Map"
-            src={osm}
-            loading="lazy"
-            style={{ width: "100%", height: 240, border: 0, borderRadius: "var(--r-md)", background: "var(--cream-2)" }}
-          />
-          <span className="small" style={{ marginTop: -8 }}>© OpenStreetMap</span>
-          <button type="button" className="btn btn--primary" onClick={() => { setWalking(true); track("walk_back_started", {}); }}>
-            <Icon.Route size={18} /> {WALK[lang].start}
-          </button>
-        </>
-      )}
+      <StaticSpot lat={lat} lng={lng} label={WALK[lang].start} onOpen={openWalk} />
+      <span className="small" style={{ marginTop: -8 }}>© OpenFreeMap, OpenMapTiles · © OpenStreetMap</span>
+      <button type="button" className="btn btn--primary" onClick={openWalk}>
+        <Icon.Route size={18} /> {WALK[lang].start}
+      </button>
+      {walking && <WalkBack lang={lang} lat={lat} lng={lng} onClose={() => setWalking(false)} />}
       <a className="btn btn--ghost" href={googleMapsUrl(lat, lng)} target="_blank" rel="noopener">
         <Icon.Pin size={18} /> Google Maps
       </a>

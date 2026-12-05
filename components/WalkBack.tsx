@@ -8,13 +8,15 @@ import { isDarkNow } from "@/lib/client/theme";
 import { STYLE_DARK, STYLE_LIGHT, liftDarkBase } from "@/lib/client/map-style";
 import { formatKm, formatMin, progress, type Route } from "@/lib/drive/route";
 import { distanceM } from "@/lib/osm/geo";
+import { Icon } from "./Icon";
 
 type State = { kind: "finding" } | { kind: "noLoc" } | { kind: "here" } | { kind: "route"; m: number; s: number } | { kind: "line"; m: number };
 
-/** Our own walking view back to the parked car: map, walking route and the distance left, following the walker. */
-export function WalkBack({ lang, lat, lng }: { lang: Locale; lat: number; lng: number }) {
+/** Our own full-screen walking map back to the parked car: route from where you are, distance left, and a button back to both. */
+export function WalkBack({ lang, lat, lng, onClose }: { lang: Locale; lat: number; lng: number; onClose: () => void }) {
   const c = WALK[lang];
   const box = useRef<HTMLDivElement>(null);
+  const showBoth = useRef<() => void>(() => {});
   const [state, setState] = useState<State>({ kind: "finding" });
 
   useEffect(() => {
@@ -27,9 +29,13 @@ export function WalkBack({ lang, lat, lng }: { lang: Locale; lat: number; lng: n
       (map.getSource("walk") as GeoJSONSource).setData({ type: "FeatureCollection", features: route ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: route.coords } }] : [] });
       (map.getSource("me") as GeoJSONSource).setData({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [pos.lng, pos.lat] } });
     };
+    // both you and the car in view; before we know where you are, the car
     const fit = () => {
-      if (map && pos) map.fitBounds([[Math.min(lng, pos.lng), Math.min(lat, pos.lat)], [Math.max(lng, pos.lng), Math.max(lat, pos.lat)]], { padding: 50, maxZoom: 18, duration: 0 });
+      if (!map) return;
+      if (!pos) return void map.easeTo({ center: [lng, lat], zoom: 16, duration: 0 });
+      map.fitBounds([[Math.min(lng, pos.lng), Math.min(lat, pos.lat)], [Math.max(lng, pos.lng), Math.max(lat, pos.lat)]], { padding: { top: 100, bottom: 60, left: 50, right: 50 }, maxZoom: 18, duration: 0 });
     };
+    showBoth.current = fit;
     const show = () => {
       if (off || !pos) return;
       const straight = distanceM(pos.lat, pos.lng, lat, lng);
@@ -94,16 +100,20 @@ export function WalkBack({ lang, lat, lng }: { lang: Locale; lat: number; lng: n
   }, [lat, lng]);
 
   return (
-    <div className="stack" style={{ gap: 6 }}>
+    <div className="walk-full" role="dialog" aria-modal="true" aria-label={c.start}>
       <div ref={box} className="walk-map" />
-      <strong role="status">
-        {state.kind === "finding" ? c.finding
-          : state.kind === "noLoc" ? c.noLoc
-          : state.kind === "here" ? c.here
-          : state.kind === "line" ? fmt(c.noRoute, { d: formatKm(state.m, lang) })
-          : fmt(c.left, { d: formatKm(state.m, lang), t: formatMin(state.s) })}
-      </strong>
-      <span className="small">© OpenFreeMap, OpenMapTiles · © OpenStreetMap</span>
+      <button type="button" className="btn btn--icon map-btn walk-close" aria-label={c.close} onClick={onClose}><Icon.Close size={18} /></button>
+      <div className="walk-bar">
+        <strong role="status">
+          {state.kind === "finding" ? c.finding
+            : state.kind === "noLoc" ? c.noLoc
+            : state.kind === "here" ? c.here
+            : state.kind === "line" ? fmt(c.noRoute, { d: formatKm(state.m, lang) })
+            : fmt(c.left, { d: formatKm(state.m, lang), t: formatMin(state.s) })}
+        </strong>
+        <button type="button" className="btn btn--soft" onClick={() => showBoth.current()}><Icon.Locate size={18} /> {c.recentre}</button>
+        <span className="small">© OpenFreeMap, OpenMapTiles · © OpenStreetMap</span>
+      </div>
     </div>
   );
 }

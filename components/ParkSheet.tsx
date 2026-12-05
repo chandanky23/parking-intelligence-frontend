@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { WALK } from "@/lib/content/walk";
 import { useEffect, useState } from "react";
 import type { Dict } from "@/lib/i18n/de";
 import { fmt, smartTime, type Locale } from "@/lib/i18n/config";
@@ -99,7 +101,10 @@ export function ParkSheet({
         {spot && <ProofPanel lang={lang} kinds={PROOF_KINDS} spotId={spot.id} />}
         {spot && (
           <div className="stack" style={{ gap: 10 }}>
-            <a className="btn btn--primary" href={googleMapsUrl(spot.lat, spot.lng)} target="_blank" rel="noopener"
+            <Link className="btn btn--primary" href={shareUrl.slice(location.origin.length)}>
+              <Icon.Route size={18} /> {WALK[lang].open}
+            </Link>
+            <a className="btn btn--ghost" href={googleMapsUrl(spot.lat, spot.lng)} target="_blank" rel="noopener"
               onClick={() => track("spot_shared", { channel: "google_maps" })}>
               <Icon.Map size={18} /> {t.googleMaps}
             </a>
