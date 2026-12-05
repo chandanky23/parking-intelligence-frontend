@@ -8,7 +8,6 @@ import { getPosition } from "@/lib/client/geo";
 import { track } from "@/lib/client/track";
 import { savePending } from "@/lib/drive/pending";
 import { isDarkNow } from "@/lib/client/theme";
-import type { ParkOption } from "@/lib/drive/parking-options";
 import type { PromptContext } from "./ArrivalPrompt";
 
 export interface DriveTarget { lat: number; lng: number; place: string | null; side: "l" | "r" | null; name: string }
@@ -22,8 +21,6 @@ function carElement(): HTMLElement {
   el.innerHTML = '<svg viewBox="0 0 24 24" width="52" height="52" aria-hidden="true"><path d="M12 2.5 20 21 12 17 4 21Z" fill="currentColor" stroke="var(--car-edge)" stroke-width="2" stroke-linejoin="round"/></svg>';
   return el;
 }
-
-const SPOT_ARRIVE_M = 20;
 
 const EMPTY = { type: "FeatureCollection", features: [] } as never;
 const line = (r: Route | null) => (r ? ({ type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.coords } }] } as never) : EMPTY);
@@ -48,11 +45,6 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
   const [street, setStreet] = useState("");
   const [kmh, setKmh] = useState<number | null>(null);
   const [following, setFollowing] = useState(true);
-  const [facing, setFacing] = useState(0);
-  // a parking spot the driver chose; the route leads there until they cancel it
-  const [picked, setPicked] = useState<ParkOption | null>(null);
-  const goalRef = useRef<DriveTarget | null>(null);
-  const routeJob = useRef(0);
   const car = useRef<Marker | null>(null);
   const here = useRef<{ lat: number; lng: number } | null>(null);
   const heading = useRef(0);
@@ -127,7 +119,6 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     const r = routeRef.current;
     const moving = (gps.speed ?? 0) > 1.5 && gps.heading !== null && Number.isFinite(gps.heading);
     heading.current = (moving ? gps.heading : r ? roadBearing(r.coords, at.lat, at.lng) : null) ?? heading.current;
-    setFacing(heading.current);
     // drawn on the road; distances, rerouting and arrival keep using the real fix
     const shown = r ? onRoad(r.coords, at.lat, at.lng, moving ? gps.heading : null) : at;
     here.current = shown;
@@ -173,9 +164,6 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     stopWatch();
     leaveDriveView();
     arrival.current = null;
-    goalRef.current = null;
-    routeJob.current++;
-    setPicked(null);
     setRoute(null);
     setLeft(null);
     setTarget(null);
@@ -189,8 +177,6 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     setError(null);
     setTarget(to);
     targetRef.current = to;
-    goalRef.current = to;
-    setPicked(null);
     setPhaseBoth("loading");
     let from: { lat: number; lng: number };
     try {
@@ -218,35 +204,13 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
   }, [mapRef, setYou]);
 
   const reroute = useCallback(async (from: { lat: number; lng: number }) => {
-    const to = goalRef.current;
+    const to = targetRef.current;
     if (!to || Date.now() - lastReroute.current < 15_000) return;
     lastReroute.current = Date.now();
     setRerouting(true);
-    const job = ++routeJob.current;
     const r = await fetchRoute(from, to);
     setRerouting(false);
-    if (r && job === routeJob.current && phaseRef.current === "active") { setRoute(r); setLeft({ m: r.distanceM, s: r.durationS }); }
-  }, []);
-
-  /** Take a parking spot (or drop it again with null): the route and arrival follow the choice. */
-  const choose = useCallback(async (option: ParkOption | null) => {
-    const dest = targetRef.current, from = here.current;
-    if (!dest || phaseRef.current !== "active") return;
-    const goal: DriveTarget = option ? { lat: option.lat, lng: option.lng, place: option.wayId ?? null, side: option.side ?? null, name: option.name ?? dest.name } : dest;
-    goalRef.current = goal;
-    setPicked(option);
-    // a spot is often only 40 m ahead: the usual 45 m would call that arrived the moment it is chosen
-    arrival.current = createArrival(goal, option ? { arriveM: SPOT_ARRIVE_M } : {});
-    offCount.current = 0;
-    const job = ++routeJob.current;
-    if (!from) return;
-    lastReroute.current = Date.now();
-    const r = await fetchRoute(from, goal);
-    // without a new route the marker still shows the spot; the old line would mislead, so it goes
-    if (job !== routeJob.current) return;
-    setRoute(r);
-    setTurn(r ? nextTurn(r, from.lat, from.lng) : null);
-    setLeft(r ? { m: r.distanceM, s: r.durationS } : null);
+    if (r && phaseRef.current === "active") { setRoute(r); setLeft({ m: r.distanceM, s: r.durationS }); }
   }, []);
 
   /** The driver chose to go: follow them, keep the screen on, watch for arrival. */
@@ -274,7 +238,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
           if (offCount.current >= 3) { offCount.current = 0; void reroute(at); }
         }
         for (const ev of arrival.current?.push({ ...at, t: Date.now(), acc: p.coords.accuracy, speed: p.coords.speed }) ?? []) {
-          const to2 = goalRef.current;
+          const to2 = targetRef.current;
           if (ev.type === "arrived") { setPhaseBoth("arrived"); setRoute(null); setTurn(null); track("drive_arrived", {}); }
           else if (ev.type === "prompt" && to2) setPrompt({ place: to2.place ?? "", side: to2.side, waitedS: ev.waitedS, via: "prompt" });
           else if (ev.type === "left" && to2) {
@@ -311,5 +275,5 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
   useEffect(() => stopWatch, [stopWatch]);
 
   const wakeSupported = typeof navigator !== "undefined" && "wakeLock" in navigator;
-  return { turn, street, kmh, facing, picked, choose, following, recentre, toggleNorth, wakeSupported, phase, target, route, left, error, rerouting, prompt, preview, start, end, closePrompt: () => { setPrompt(null); if (phaseRef.current !== "idle") end("answered"); } };
+  return { turn, street, kmh, following, recentre, toggleNorth, wakeSupported, phase, target, route, left, error, rerouting, prompt, preview, start, end, closePrompt: () => { setPrompt(null); if (phaseRef.current !== "idle") end("answered"); } };
 }

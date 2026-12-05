@@ -40,8 +40,7 @@ import { readPending, clearPending } from "@/lib/drive/pending";
 import { useDrive } from "./useDrive";
 import { formatKm, formatMin, nearGoal } from "@/lib/drive/route";
 import { NAV } from "@/lib/content/nav";
-import { DrivePanel, KIND_COLOR } from "./DrivePanel";
-import { parkingOptions } from "@/lib/drive/parking-options";
+import { DrivePanel, ParkKey } from "./DrivePanel";
 import { Compass } from "./Compass";
 import { WALK } from "@/lib/content/walk";
 import { EMPTY_PARTS, composeAddress, rankResults, retryWithoutPostcode, splitAddress, type AddressParts } from "@/lib/search/address";
@@ -57,6 +56,23 @@ const W: [number, number][] = [[13, 3], [15, 4.5], [16, 6], [17, 8], [18, 10], [
 const O: [number, number][] = [[13, 3], [15, 5], [16, 8], [17, 12], [18, 19], [19, 31], [20, 49], [22, 110]];
 const stops = (a: [number, number][], k = 1) => ["interpolate", ["linear"], ["zoom"], ...a.flatMap(([z, v]) => [z, v * k])];
 const colorFor = (dark: boolean) => ["match", ["get", "c"], ...Object.entries({ ...CLASS_COLOR, ...(dark ? { unclear: "#94a3b8" } : {}) }).flat(), dark ? "#94a3b8" : "#475569"];
+
+/**
+ * While driving, the colours are glanced at on a tilted map: only rules we are sure of (nothing assumed, unclear or
+ * to be checked on the signs), drawn thicker and a little further out so they clear the route line.
+ */
+function streetsForDriving(map: MLMap, driving: boolean) {
+  if (!map.getLayer("solid")) return;
+  const sign = ["case", ["==", ["get", "d"], "l"], -1, 1];
+  const offset = ["interpolate", ["linear"], ["zoom"], ...O.flatMap(([z, v]) => [z, ["*", sign, driving ? v * 1.35 : v]])];
+  const known = ["in", ["get", "c"], ["literal", ["free", "paid", "residents", "ban"]]];
+  const sure = ["all", known, ["!=", ["get", "chk"], 1]];
+  map.setFilter("solid", (driving ? sure : known) as never);
+  map.setFilter("casing", (driving ? sure : ["!=", ["get", "c"], "none"]) as never);
+  map.setPaintProperty("solid", "line-width", stops(W, driving ? 1.5 : 1) as never);
+  map.setPaintProperty("casing", "line-width", stops(W.map(([z, w]) => [z, (driving ? w * 1.5 : w) + 3.5])) as never);
+  for (const id of ["solid", "casing"]) map.setPaintProperty(id, "line-offset", offset as never);
+}
 
 function addStreetLayers(map: MLMap, before?: string, dark = false) {
   const COLOR = colorFor(dark);
@@ -340,7 +356,9 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   }, [attempt, loadView, locate, place]);
 
   // ── data for the chosen time
-  const at = useMemo(() => (now ? whenDate(now, whenIdx) : null), [now, whenIdx]);
+  // while driving the colours are for this moment, whatever time was being looked at before
+  const driveOn = drive.phase === "active" || drive.phase === "arrived";
+  const at = useMemo(() => (now ? whenDate(now, driveOn ? 0 : whenIdx) : null), [now, whenIdx, driveOn]);
   const profile = useMemo(() => (ready ? profileStore.read() : {}), [ready]);
   const lots = useMemo(() => lotFeatures(cells), [cells]);
   const machines = useMemo(() => machineFeatures(cells), [cells]);
@@ -386,12 +404,6 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       }
     })();
   }, [ready, cells, at, profile, applyDiff]);
-
-  useEffect(() => {
-    const m = mapRef.current;
-    if (!m || !ready) return;
-    for (const id of ["bays", "bays-hit"]) m.setLayoutProperty(id, "visibility", showBays ? "visible" : "none");
-  }, [ready, showBays]);
 
   useEffect(() => {
     const m = mapRef.current;
@@ -611,66 +623,39 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const shown = results && rankResults(results, parts).slice(0, 5);
   const navigating = drive.phase === "active" || drive.phase === "arrived";
   // while driving only the route is drawn; parking colours come back for the last stretch, when looking for a space
-  const lastStretch = drive.phase === "arrived" || (drive.phase === "active" && (!!drive.picked || nearGoal(drive.left?.m ?? null, you, drive.target)));
+  const lastStretch = drive.phase === "arrived" || (drive.phase === "active" && nearGoal(drive.left?.m ?? null, you, drive.target));
   const quietMap = navigating && !lastStretch;
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !ready) return;
     const show = (ids: string[], on: boolean) => ids.forEach((id) => { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", on ? "visible" : "none"); });
-    show(["casing", "none", "dash", "solid", "chk", "bays", "bays-hit", "machines", "lots", "lots-p"], !quietMap);
+    show(["casing", "solid", "lots", "lots-p"], !quietMap);
+    show(["none", "dash", "chk", "machines"], !navigating);
+    show(["bays", "bays-hit"], !navigating && showBays);
+    streetsForDriving(m, navigating);
     show(["you-halo", "you-dot"], !navigating); // the car arrow marks the position
     const width = (near: number, far: number) => ["interpolate", ["linear"], ["zoom"], 12, near, 18, far] as never;
     if (m.getLayer("route-line")) m.setPaintProperty("route-line", "line-width", navigating ? width(6, 16) : width(4, 9));
     if (m.getLayer("route-casing")) m.setPaintProperty("route-casing", "line-width", navigating ? width(10, 23) : width(7, 14));
-  }, [ready, quietMap, navigating]);
-  // where the car could be left, worked out from the streets already on the phone
-  const options = useMemo(
-    () => (lastStretch && drive.phase === "active" && you && now ? parkingOptions(cells, now, profile, { ...you, heading: drive.facing }) : []),
-    [lastStretch, drive.phase, drive.facing, you, now, cells, profile],
-  );
-  const spotShown = navigating ? drive.picked ?? options[0] ?? null : null;
-  const spotMarker = useRef<Marker | null>(null);
-  // the white pin is the destination for the whole drive; choosing a spot must not look like moving it
+  }, [ready, quietMap, navigating, showBays]);
+  // the white pin marks the destination for the whole drive
   useEffect(() => {
     if (navigating && drive.target) markerRef.current?.setLngLat([drive.target.lng, drive.target.lat]);
-  }, [navigating, drive.target, drive.picked]);
+  }, [navigating, drive.target]);
   // how tall the driving footer is, so the map credit stays visible above it
   const dockRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const dock = dockRef.current, host = dock?.parentElement;
     if (!dock || !host) return;
-    const watch = new ResizeObserver(() => host.style.setProperty("--dock-h", `${dock.querySelector<HTMLElement>(".dp")?.offsetHeight ?? 0}px`));
+    const watch = new ResizeObserver(() => host.style.setProperty("--dock-h", `${dock.offsetHeight}px`));
     watch.observe(dock);
     return () => { watch.disconnect(); host.style.removeProperty("--dock-h"); };
   }, [navigating]);
-  useEffect(() => {
-    const m = mapRef.current, ml = mlRef.current;
-    if (!m || !ml || !ready) return;
-    if (!spotShown) { spotMarker.current?.remove(); spotMarker.current = null; }
-    else {
-      if (!spotMarker.current) {
-        const el = document.createElement("div");
-        el.className = "dp-pin";
-        el.textContent = "P";
-        spotMarker.current = new ml.Marker({ element: el }).setLngLat([spotShown.lng, spotShown.lat]).addTo(m);
-      } else spotMarker.current.setLngLat([spotShown.lng, spotShown.lat]);
-    }
-  }, [ready, spotShown]);
-  // the chosen side of the street stands out, the other colours step back
-  const pickedKey = drive.picked?.wayId ? `${drive.picked.wayId}${drive.picked.side}` : null;
-  const pickedKind = drive.picked?.kind;
-  useEffect(() => {
-    const m = mapRef.current;
-    if (!m || !ready || !m.getLayer("solid")) return;
-    const fade = (full: number) => (pickedKey ? ["case", ["==", ["get", "k"], pickedKey], full, 0.28] : full) as never;
-    for (const [id, full] of [["solid", 1], ["dash", 1], ["casing", 0.95]] as const) m.setPaintProperty(id, "line-opacity", fade(full));
-    if (pickedKind) spotMarker.current?.getElement().style.setProperty("--c", KIND_COLOR[pickedKind]);
-  }, [ready, pickedKey, pickedKind]);
   const endDrive = () => {
-    const chosen = drive.picked;
+    // ending near the destination usually means parking: show the rules of the street you are on
+    const parking = lastStretch && you;
     drive.end("button");
-    // back on the normal parking map; a chosen spot opens with its details
-    if (chosen) void place(chosen.lat, chosen.lng, 30, "tap");
+    if (parking) void place(you.lat, you.lng, 45, "locate");
   };
   const arriveAt = now && drive.left ? new Date(now.getTime() + drive.left.s * 1000).toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "";
 
@@ -980,6 +965,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
             {drive.phase === "active" && drive.street && <span className="nav-street">{drive.street}</span>}
             {!drive.following && drive.phase === "active" && <button className="btn nav-recentre" onClick={drive.recentre}>{NAV[lang].recentre}</button>}
           </div>
+          {lastStretch && <ParkKey lang={lang} />}
           <DrivePanel
             lang={lang}
             phase={drive.phase === "arrived" ? "arrived" : "active"}
@@ -990,10 +976,6 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
             rerouting={drive.rerouting}
             offRouteText={t.driveOff}
             keepOnText={drive.wakeSupported ? null : t.driveKeepOn}
-            options={options}
-            picked={drive.picked}
-            now={now}
-            onPick={(o) => void drive.choose(o)}
             onEnd={endDrive}
           />
         </div>
