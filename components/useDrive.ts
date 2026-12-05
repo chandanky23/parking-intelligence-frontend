@@ -14,8 +14,8 @@ export interface DriveTarget { lat: number; lng: number; place: string | null; s
 export type DrivePhase = "idle" | "loading" | "preview" | "active" | "arrived";
 type Err = "noroute" | "loc" | null;
 
-/** The car on the map: an arrow that lies flat and points where we drive. */
-function carElement(): HTMLElement {
+/** Where we are: an arrow that lies flat and points where we go. */
+export function carElement(): HTMLElement {
   const el = document.createElement("div");
   el.className = "nav-car";
   el.innerHTML = '<svg viewBox="0 0 24 24" width="52" height="52" aria-hidden="true"><path d="M12 2.5 20 21 12 17 4 21Z" fill="currentColor" stroke="var(--car-edge)" stroke-width="2" stroke-linejoin="round"/></svg>';

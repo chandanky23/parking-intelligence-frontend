@@ -65,10 +65,12 @@ interface Props {
   offRouteText: string;
   keepOnText: string | null;
   onEnd: () => void;
+  /** walking back to the parked car: its own words on arrival, and no sign to scan */
+  arrivedText?: string;
 }
 
-/** The driving footer: only the way to the destination. Parking is shown on the map itself. */
-export function DrivePanel({ lang, phase, turn, destName, left, arriveAt, rerouting, offRouteText, keepOnText, onEnd }: Props) {
+/** The footer while driving or walking: only the way to the destination. Parking is shown on the map itself. */
+export function DrivePanel({ lang, phase, turn, destName, left, arriveAt, rerouting, offRouteText, keepOnText, onEnd, arrivedText }: Props) {
   const P = PANEL[lang];
   const say = turn ? turnText(turn, lang) : null;
   const arrived = phase === "arrived";
@@ -77,7 +79,7 @@ export function DrivePanel({ lang, phase, turn, destName, left, arriveAt, rerout
   return (
     <section className="dp" aria-label={destName}>
       {arrived ? (
-        <div className="dp-road">{P.arrived}<span>{destName}</span></div>
+        <div className="dp-road">{arrivedText ?? <>{P.arrived}<span>{destName}</span></>}</div>
       ) : (
         <>
           <div className="dp-turn" role="status">
@@ -98,7 +100,7 @@ export function DrivePanel({ lang, phase, turn, destName, left, arriveAt, rerout
           </div>
         )}
         <div className="dp-actions">
-          {arrived && <Link href={`/${lang}/scan`} className="dp-btn dp-btn--solid">{P.scan}</Link>}
+          {arrived && !arrivedText && <Link href={`/${lang}/scan`} className="dp-btn dp-btn--solid">{P.scan}</Link>}
           <button type="button" className="dp-btn" onClick={onEnd}>{P.end}</button>
         </div>
       </div>
