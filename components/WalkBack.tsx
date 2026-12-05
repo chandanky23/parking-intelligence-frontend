@@ -60,8 +60,7 @@ export function WalkBack({ lang, lat, lng, onClose }: { lang: Locale; lat: numbe
     const m = mapRef.current, at = pos.current;
     if (!m) return;
     if (!at) return void m.easeTo({ center: [lng, lat], zoom: 16, duration: 0 });
-    const wide = m.getContainer().clientWidth > m.getContainer().clientHeight;
-    m.fitBounds([[Math.min(lng, at.lng), Math.min(lat, at.lat)], [Math.max(lng, at.lng), Math.max(lat, at.lat)]], { padding: wide ? 40 : { top: 90, bottom: 50, left: 50, right: 50 }, maxZoom: 18, bearing: 0, pitch: 0, duration: 400 });
+    m.fitBounds([[Math.min(lng, at.lng), Math.min(lat, at.lat)], [Math.max(lng, at.lng), Math.max(lat, at.lat)]], { padding: { top: 90, bottom: 50, left: 50, right: 50 }, maxZoom: 18, bearing: 0, pitch: 0, duration: 400 });
   }, [lat, lng]);
 
   const follow = useCallback((duration = 600) => {
@@ -153,11 +152,8 @@ export function WalkBack({ lang, lat, lng, onClose }: { lang: Locale; lat: numbe
         { enableHighAccuracy: true, maximumAge: 3000, timeout: 20_000 },
       );
     })();
-    const resize = () => setTimeout(() => { mapRef.current?.resize(); if (goingRef.current) follow(0); else showBoth(); }, 250);
-    window.addEventListener("orientationchange", resize);
     return () => {
       off = true;
-      window.removeEventListener("orientationchange", resize);
       if (watch !== undefined) navigator.geolocation.clearWatch(watch);
       arrow.current = null;
       mapRef.current?.remove();

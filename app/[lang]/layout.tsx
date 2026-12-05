@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Barlow, Geist, Geist_Mono } from "next/font/google";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { LOCALES } from "@/lib/i18n/config";
 import { ClientBoot } from "@/components/ClientBoot";
@@ -9,6 +9,8 @@ import "../globals.css";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
+// road-sign lettering for the driving screen
+const road = Barlow({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-road", display: "swap" });
 
 export function generateStaticParams() {
   return LOCALES.map((lang) => ({ lang }));
@@ -38,7 +40,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   const t = await getDictionary(lang);
   return (
-    <html lang={lang} className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang={lang} className={`${sans.variable} ${mono.variable} ${road.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} /></head>
       <body>
         {children}

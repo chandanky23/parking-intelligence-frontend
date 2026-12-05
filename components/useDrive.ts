@@ -7,6 +7,8 @@ import { currentStreet, nextTurn, roadBearing, type Turn } from "@/lib/drive/nav
 import { getPosition } from "@/lib/client/geo";
 import { track } from "@/lib/client/track";
 import { savePending } from "@/lib/drive/pending";
+import { isDarkNow } from "@/lib/client/theme";
+import type { ParkOption } from "@/lib/drive/parking-options";
 import type { PromptContext } from "./ArrivalPrompt";
 
 export interface DriveTarget { lat: number; lng: number; place: string | null; side: "l" | "r" | null; name: string }
@@ -17,7 +19,7 @@ type Err = "noroute" | "loc" | null;
 function carElement(): HTMLElement {
   const el = document.createElement("div");
   el.className = "nav-car";
-  el.innerHTML = '<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#fff"/><path d="M24 9 36 37 24 31 12 37Z" fill="#2563eb"/></svg>';
+  el.innerHTML = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M12 3 19 20 12 16.5 5 20Z" fill="currentColor"/></svg>';
   return el;
 }
 
@@ -44,6 +46,11 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
   const [street, setStreet] = useState("");
   const [kmh, setKmh] = useState<number | null>(null);
   const [following, setFollowing] = useState(true);
+  const [facing, setFacing] = useState(0);
+  // a parking spot the driver chose; the route leads there until they cancel it
+  const [picked, setPicked] = useState<ParkOption | null>(null);
+  const goalRef = useRef<DriveTarget | null>(null);
+  const routeJob = useRef(0);
   const car = useRef<Marker | null>(null);
   const here = useRef<{ lat: number; lng: number } | null>(null);
   const heading = useRef(0);
@@ -73,8 +80,8 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     if (!m || !ready || m.getSource("route")) return;
     m.addSource("route", { type: "geojson", data: EMPTY });
     const before = m.getLayer("you-halo") ? "you-halo" : undefined;
-    m.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 7, 18, 14] } }, before);
-    m.addLayer({ id: "route-line", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#2563eb", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 4, 18, 9] } }, before);
+    m.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": isDarkNow() ? "#000000" : "#0e1b4d", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 7, 18, 14] } }, before);
+    m.addLayer({ id: "route-line", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#d6f53b", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 4, 18, 9] } }, before);
   }, [mapRef, ready]);
 
   useEffect(() => {
@@ -91,7 +98,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
   const follow = useCallback(() => {
     const m = mapRef.current, at = here.current;
     if (!m || !at) return;
-    m.easeTo({ center: [at.lng, at.lat], zoom: 17.5, pitch: northUp.current ? 0 : 55, bearing: northUp.current ? 0 : heading.current, padding: { top: Math.round(m.getContainer().clientHeight * 0.3), bottom: 0, left: 0, right: 0 }, duration: 800 });
+    m.easeTo({ center: [at.lng, at.lat], zoom: 17.5, pitch: northUp.current ? 0 : 55, bearing: northUp.current ? 0 : heading.current, padding: { top: Math.round(m.getContainer().clientHeight * 0.3), bottom: 120, left: 0, right: 0 }, duration: 800 });
   }, [mapRef]);
 
   /** Move the car, turn the map and update what the driver reads. */
@@ -100,6 +107,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     const r = routeRef.current;
     const moving = (gps.speed ?? 0) > 1.5 && gps.heading !== null && Number.isFinite(gps.heading);
     heading.current = (moving ? gps.heading : r ? roadBearing(r.coords, at.lat, at.lng) : null) ?? heading.current;
+    setFacing(heading.current);
     const m = mapRef.current, lib = mlRef.current;
     if (m && lib) {
       car.current ??= new lib.Marker({ element: carElement(), rotationAlignment: "map", pitchAlignment: "viewport" }).setLngLat([at.lng, at.lat]).addTo(m);
@@ -140,6 +148,9 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     stopWatch();
     leaveDriveView();
     arrival.current = null;
+    goalRef.current = null;
+    routeJob.current++;
+    setPicked(null);
     setRoute(null);
     setLeft(null);
     setTarget(null);
@@ -153,6 +164,8 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     setError(null);
     setTarget(to);
     targetRef.current = to;
+    goalRef.current = to;
+    setPicked(null);
     setPhaseBoth("loading");
     let from: { lat: number; lng: number };
     try {
@@ -175,18 +188,39 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     const m = mapRef.current;
     if (m) {
       const lngs = r.coords.map((c) => c[0]), lats = r.coords.map((c) => c[1]);
-      m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: m.getContainer().clientHeight < 540 ? { top: 70, bottom: 30, left: Math.round(m.getContainer().clientWidth * 0.46), right: 50 } : { top: 150, bottom: 230, left: 40, right: 40 }, maxZoom: 17, duration: 700 });
+      m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top: 150, bottom: 230, left: 40, right: 40 }, maxZoom: 17, duration: 700 });
     }
   }, [mapRef, setYou]);
 
   const reroute = useCallback(async (from: { lat: number; lng: number }) => {
-    const to = targetRef.current;
+    const to = goalRef.current;
     if (!to || Date.now() - lastReroute.current < 15_000) return;
     lastReroute.current = Date.now();
     setRerouting(true);
+    const job = ++routeJob.current;
     const r = await fetchRoute(from, to);
     setRerouting(false);
-    if (r && phaseRef.current === "active") { setRoute(r); setLeft({ m: r.distanceM, s: r.durationS }); }
+    if (r && job === routeJob.current && phaseRef.current === "active") { setRoute(r); setLeft({ m: r.distanceM, s: r.durationS }); }
+  }, []);
+
+  /** Take a parking spot (or drop it again with null): the route and arrival follow the choice. */
+  const choose = useCallback(async (option: ParkOption | null) => {
+    const dest = targetRef.current, from = here.current;
+    if (!dest || phaseRef.current !== "active") return;
+    const goal: DriveTarget = option ? { lat: option.lat, lng: option.lng, place: option.wayId ?? null, side: option.side ?? null, name: option.name ?? dest.name } : dest;
+    goalRef.current = goal;
+    setPicked(option);
+    arrival.current = createArrival(goal);
+    offCount.current = 0;
+    const job = ++routeJob.current;
+    if (!from) return;
+    lastReroute.current = Date.now();
+    const r = await fetchRoute(from, goal);
+    // without a new route the marker still shows the spot; the old line would mislead, so it goes
+    if (job !== routeJob.current) return;
+    setRoute(r);
+    setTurn(r ? nextTurn(r, from.lat, from.lng) : null);
+    setLeft(r ? { m: r.distanceM, s: r.durationS } : null);
   }, []);
 
   /** The driver chose to go: follow them, keep the screen on, watch for arrival. */
@@ -214,7 +248,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
           if (offCount.current >= 3) { offCount.current = 0; void reroute(at); }
         }
         for (const ev of arrival.current?.push({ ...at, t: Date.now(), acc: p.coords.accuracy, speed: p.coords.speed }) ?? []) {
-          const to2 = targetRef.current;
+          const to2 = goalRef.current;
           if (ev.type === "arrived") { setPhaseBoth("arrived"); setRoute(null); setTurn(null); track("drive_arrived", {}); }
           else if (ev.type === "prompt" && to2) setPrompt({ place: to2.place ?? "", side: to2.side, waitedS: ev.waitedS, via: "prompt" });
           else if (ev.type === "left" && to2) {
@@ -251,5 +285,5 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
   useEffect(() => stopWatch, [stopWatch]);
 
   const wakeSupported = typeof navigator !== "undefined" && "wakeLock" in navigator;
-  return { turn, street, kmh, following, recentre, toggleNorth, wakeSupported, phase, target, route, left, error, rerouting, prompt, preview, start, end, closePrompt: () => { setPrompt(null); if (phaseRef.current !== "idle") end("answered"); } };
+  return { turn, street, kmh, facing, picked, choose, following, recentre, toggleNorth, wakeSupported, phase, target, route, left, error, rerouting, prompt, preview, start, end, closePrompt: () => { setPrompt(null); if (phaseRef.current !== "idle") end("answered"); } };
 }

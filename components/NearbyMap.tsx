@@ -40,7 +40,8 @@ import { readPending, clearPending } from "@/lib/drive/pending";
 import { useDrive } from "./useDrive";
 import { formatKm, formatMin } from "@/lib/drive/route";
 import { NAV } from "@/lib/content/nav";
-import { NavBanner } from "./NavBanner";
+import { DrivePanel, KIND_COLOR } from "./DrivePanel";
+import { parkingOptions } from "@/lib/drive/parking-options";
 import { Compass } from "./Compass";
 import { WALK } from "@/lib/content/walk";
 import { EMPTY_PARTS, composeAddress, rankResults, retryWithoutPostcode, splitAddress, type AddressParts } from "@/lib/search/address";
@@ -167,7 +168,10 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   useEffect(() => {
     const first = setTimeout(() => setNow(new Date()), 0);
     const tick = setInterval(() => setNow(new Date()), 60_000);
-    return () => { clearTimeout(first); clearInterval(tick); };
+    // coming back from another app: rules may have changed meanwhile, do not wait for the next minute
+    const back = () => { if (document.visibilityState === "visible") setNow(new Date()); };
+    document.addEventListener("visibilitychange", back);
+    return () => { clearTimeout(first); clearInterval(tick); document.removeEventListener("visibilitychange", back); };
   }, []);
 
   /** Apply a per-cell diff to the street layer (only the changes travel to the map's worker). */
@@ -607,7 +611,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const shown = results && rankResults(results, parts).slice(0, 5);
   const navigating = drive.phase === "active" || drive.phase === "arrived";
   // while driving only the route is drawn; parking colours come back for the last stretch, when looking for a space
-  const lastStretch = drive.phase === "arrived" || (drive.phase === "active" && !!drive.left && drive.left.m < 300);
+  const lastStretch = drive.phase === "arrived" || (drive.phase === "active" && (!!drive.picked || (!!drive.left && drive.left.m < 300)));
   const quietMap = navigating && !lastStretch;
   useEffect(() => {
     const m = mapRef.current;
@@ -619,6 +623,42 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     if (m.getLayer("route-line")) m.setPaintProperty("route-line", "line-width", navigating ? width(6, 16) : width(4, 9));
     if (m.getLayer("route-casing")) m.setPaintProperty("route-casing", "line-width", navigating ? width(10, 23) : width(7, 14));
   }, [ready, quietMap, navigating]);
+  // where the car could be left, worked out from the streets already on the phone
+  const options = useMemo(
+    () => (lastStretch && drive.phase === "active" && you && now ? parkingOptions(cells, now, profile, { ...you, heading: drive.facing }) : []),
+    [lastStretch, drive.phase, drive.facing, you, now, cells, profile],
+  );
+  const spotShown = navigating ? drive.picked ?? options[0] ?? null : null;
+  const spotMarker = useRef<Marker | null>(null);
+  useEffect(() => {
+    const m = mapRef.current, ml = mlRef.current;
+    if (!m || !ml || !ready) return;
+    if (!spotShown) { spotMarker.current?.remove(); spotMarker.current = null; }
+    else {
+      if (!spotMarker.current) {
+        const el = document.createElement("div");
+        el.className = "dp-pin";
+        el.textContent = "P";
+        spotMarker.current = new ml.Marker({ element: el }).setLngLat([spotShown.lng, spotShown.lat]).addTo(m);
+      } else spotMarker.current.setLngLat([spotShown.lng, spotShown.lat]);
+    }
+  }, [ready, spotShown]);
+  // the chosen side of the street stands out, the other colours step back
+  const pickedKey = drive.picked?.wayId ? `${drive.picked.wayId}${drive.picked.side}` : null;
+  const pickedKind = drive.picked?.kind;
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready || !m.getLayer("solid")) return;
+    const fade = (full: number) => (pickedKey ? ["case", ["==", ["get", "k"], pickedKey], full, 0.28] : full) as never;
+    for (const [id, full] of [["solid", 1], ["dash", 1], ["casing", 0.95]] as const) m.setPaintProperty(id, "line-opacity", fade(full));
+    if (pickedKind) spotMarker.current?.getElement().style.setProperty("--c", KIND_COLOR[pickedKind]);
+  }, [ready, pickedKey, pickedKind]);
+  const endDrive = () => {
+    const chosen = drive.picked;
+    drive.end("button");
+    // back on the normal parking map; a chosen spot opens with its details
+    if (chosen) void place(chosen.lat, chosen.lng, 30, "tap");
+  };
   const arriveAt = now && drive.left ? new Date(now.getTime() + drive.left.s * 1000).toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "";
 
   return (
@@ -898,9 +938,8 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         </>
       )}
 
-      {drive.phase === "active" && drive.turn && <NavBanner turn={drive.turn} lang={lang} />}
       {navigating && ready && <Compass map={mapRef} lang={lang} label={WALK[lang].compass} onClick={drive.toggleNorth} />}
-      {drive.phase !== "idle" && (
+      {(drive.phase === "loading" || drive.phase === "preview") && (
         <div className="drive-bar" role="region" aria-live="polite" aria-label={t.drive}>
           {drive.phase === "loading" && <div className="row" style={{ gap: 10 }}><span className="spinner" /> <span>{t.driveRoute}</span></div>}
           {drive.phase === "preview" && (
@@ -920,30 +959,30 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
               </div>
             </>
           )}
-          {navigating && (
-            <>
-              <div className="nav-float">
-                {drive.phase === "active" && drive.kmh !== null && <span className="nav-speed"><b>{drive.kmh}</b>km/h</span>}
-                {drive.phase === "active" && drive.street && <span className="nav-street">{drive.street}</span>}
-                {!drive.following && drive.phase === "active" && <button className="btn nav-recentre" onClick={drive.recentre}>{NAV[lang].recentre}</button>}
-              </div>
-              {lastStretch && (
-                <ul className="nav-key">
-                  {(["free", "paid", "residents", "ban"] as const).map((c) => <li key={c}><i style={{ background: CLASS_COLOR[c] }} aria-hidden />{NAV[lang].key[c]}</li>)}
-                </ul>
-              )}
-              <div className="nav-foot">
-                <div className="nav-eta">
-                  {drive.phase === "arrived"
-                    ? <strong>{t.driveArrived}</strong>
-                    : <strong>{drive.rerouting ? t.driveOff : drive.left ? formatMin(drive.left.s) : ""}</strong>}
-                  <span>{drive.phase === "active" && drive.left && !drive.rerouting ? `${formatKm(drive.left.m, lang)} · ${fmt(NAV[lang].arrive, { t: arriveAt })}` : fmt(t.driveTo, { s: drive.target?.name ?? "" })}</span>
-                  {!drive.wakeSupported && <span>{t.driveKeepOn}</span>}
-                </div>
-                <button className="btn nav-exit" onClick={() => drive.end("button")}>{NAV[lang].exit}</button>
-              </div>
-            </>
-          )}
+        </div>
+      )}
+      {navigating && (
+        <div className="dp-dock">
+          <div className="nav-float">
+            {drive.phase === "active" && drive.street && <span className="nav-street">{drive.street}</span>}
+            {!drive.following && drive.phase === "active" && <button className="btn nav-recentre" onClick={drive.recentre}>{NAV[lang].recentre}</button>}
+          </div>
+          <DrivePanel
+            lang={lang}
+            phase={drive.phase === "arrived" ? "arrived" : "active"}
+            turn={drive.turn}
+            destName={drive.target?.name ?? ""}
+            left={drive.left}
+            arriveAt={arriveAt}
+            rerouting={drive.rerouting}
+            offRouteText={t.driveOff}
+            keepOnText={drive.wakeSupported ? null : t.driveKeepOn}
+            options={options}
+            picked={drive.picked}
+            now={now}
+            onPick={(o) => void drive.choose(o)}
+            onEnd={endDrive}
+          />
         </div>
       )}
 
