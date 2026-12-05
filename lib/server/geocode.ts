@@ -1,9 +1,9 @@
 /** Address search via Photon (OpenStreetMap data, komoot, Germany). We call it from our server so the visitor's IP never reaches them. */
-export interface Place { title: string; sub: string; lat: number; lng: number }
+export interface Place { title: string; sub: string; lat: number; lng: number; street?: string; number?: string; postcode?: string }
 
 interface PhotonFeature {
   geometry?: { coordinates?: [number, number] };
-  properties?: { name?: string; street?: string; housenumber?: string; postcode?: string; city?: string; district?: string; locality?: string; state?: string };
+  properties?: { osm_key?: string; name?: string; street?: string; housenumber?: string; postcode?: string; city?: string; district?: string; locality?: string; state?: string };
 }
 
 /** Keep Berlin results only, give each a short title and a one-line subtitle, drop duplicates. */
@@ -22,7 +22,8 @@ export function parsePhoton(json: unknown, max = 5): Place[] {
     const key = `${title}|${sub}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ title, sub, lat: c[1], lng: c[0] });
+    const road = p.street ?? (p.osm_key === "highway" ? p.name : undefined);
+    out.push({ title, sub, lat: c[1], lng: c[0], ...(road ? { street: road } : {}), ...(p.housenumber ? { number: p.housenumber } : {}), ...(p.postcode ? { postcode: p.postcode } : {}) });
     if (out.length >= max) break;
   }
   return out;

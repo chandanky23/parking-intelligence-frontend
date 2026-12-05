@@ -11,7 +11,7 @@ describe("parsePhoton", () => {
       f({ street: "Ritterstraße", housenumber: "12", district: "Kreuzberg", postcode: "10969", city: "Berlin", state: "Berlin" }),
     ] });
     expect(r).toHaveLength(2);
-    expect(r[0]).toEqual({ title: "Alexanderplatz", sub: "Mitte, 10178 Berlin", lat: 52.521, lng: 13.413 });
+    expect(r[0]).toEqual({ title: "Alexanderplatz", sub: "Mitte, 10178 Berlin", lat: 52.521, lng: 13.413, postcode: "10178" });
     expect(r[1].title).toBe("Ritterstraße 12");
   });
   it("accepts results that only carry city=Berlin (no state field), as Photon often returns", () => {

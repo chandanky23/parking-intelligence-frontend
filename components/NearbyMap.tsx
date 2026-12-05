@@ -39,6 +39,8 @@ import { zoneNotice, type ZoneRow } from "@/lib/osm/zonenew";
 import { readPending, clearPending } from "@/lib/drive/pending";
 import { useDrive } from "./useDrive";
 import { formatKm, formatMin } from "@/lib/drive/route";
+import { ARROW, NAV, turnText } from "@/lib/content/nav";
+import { EMPTY_PARTS, composeAddress, rankResults, retryWithoutPostcode, splitAddress, type AddressParts } from "@/lib/search/address";
 
 const BERLIN: [number, number] = [13.405, 52.52];
 const MIN_ZOOM = 13.5;
@@ -143,11 +145,14 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const [results, setResults] = useState<Place[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchErr, setSearchErr] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null); // the text of the chosen result: no new suggestions until it is edited
+  const [parts, setParts] = useState<AddressParts>(EMPTY_PARTS);
+  const [showParts, setShowParts] = useState(false);
   const [parkFor, setParkFor] = useState<{ verdict: Verdict; lat: number; lng: number } | null>(null);
   const spot = spotStore.use();
   const places = placesStore.use();
   const carRef = useRef<Marker | null>(null);
-  const drive = useDrive({ map: mapRef, ready, setYou });
+  const drive = useDrive({ map: mapRef, ml: mlRef, ready, setYou });
   const driving = useRef(false);
   // keep the street data and map pieces you looked at on this device, so the map still works with a weak signal (see public/sw.js)
   useEffect(() => { navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => {}); }, []);
@@ -389,7 +394,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
 
   // address search: wait for a pause in typing, then ask our server
   useEffect(() => {
-    const q = query.trim();
+    const q = query === picked ? "" : query.trim();
     if (q.length < 3) {
       const id = setTimeout(() => { setResults(null); setSearchErr(false); }, 0);
       return () => clearTimeout(id);
@@ -401,7 +406,12 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       try {
         const r = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`, { signal: ctl.signal });
         if (!r.ok) throw new Error(String(r.status));
-        const list = ((await r.json()) as { results: Place[] }).results;
+        let list = ((await r.json()) as { results: Place[] }).results;
+        const wider = retryWithoutPostcode(q, list);
+        if (wider) {
+          const more = await fetch(`/api/geocode?q=${encodeURIComponent(wider)}`, { signal: ctl.signal });
+          if (more.ok) list = [...((await more.json()) as { results: Place[] }).results.filter((x) => x.number), ...list];
+        }
         setResults(list);
         if (!list.length) track("map_search", { outcome: "none", count: 0 });
       } catch {
@@ -411,10 +421,17 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       }
     }, 300);
     return () => { ctl.abort(); clearTimeout(id); };
-  }, [query]);
+  }, [query, picked]);
 
   const choose = (p: Place) => {
-    setQuery("");
+    // keep the chosen address in the search bar, so it can be corrected (a house number, say)
+    const next = { street: p.street ?? p.title, number: p.number ?? "", postcode: p.postcode ?? "" };
+    const text = composeAddress(next);
+    setQuery(text);
+    setPicked(text);
+    setParts(next);
+    setShowParts(true);
+    (document.activeElement as HTMLElement | null)?.blur();
     setResults(null);
     (document.activeElement as HTMLElement | null)?.blur();
     mapRef.current?.flyTo({ center: [p.lng, p.lat], zoom: 17, duration: 900 });
@@ -577,8 +594,34 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     <span className="swatch" data-dash={c === "free_assumed" || c === "unclear" || c === "none" ? 1 : 0} style={{ ["--c" as string]: CLASS_COLOR[c] }} aria-hidden />
   );
 
+  const clearSearch = () => { setQuery(""); setPicked(null); setParts(EMPTY_PARTS); setShowParts(false); };
+  const editPart = (key: keyof AddressParts, value: string) => {
+    const next = { ...parts, [key]: value };
+    setParts(next);
+    setQuery(composeAddress(next));
+    setPicked(null);
+  };
+  const shown = results && rankResults(results, parts).slice(0, 5);
+  const navigating = drive.phase === "active" || drive.phase === "arrived";
+  const turn = drive.turn ? turnText(drive.turn, lang) : null;
+  const then = drive.turn?.then ? turnText(drive.turn.then, lang) : null;
+  // while driving only the route is drawn; parking colours come back for the last stretch, when looking for a space
+  const lastStretch = drive.phase === "arrived" || (drive.phase === "active" && !!drive.left && drive.left.m < 300);
+  const quietMap = navigating && !lastStretch;
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    const show = (ids: string[], on: boolean) => ids.forEach((id) => { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", on ? "visible" : "none"); });
+    show(["casing", "none", "dash", "solid", "chk", "bays", "bays-hit", "machines", "lots", "lots-p"], !quietMap);
+    show(["you-halo", "you-dot"], !navigating); // the car arrow marks the position
+    const width = (near: number, far: number) => ["interpolate", ["linear"], ["zoom"], 12, near, 18, far] as never;
+    if (m.getLayer("route-line")) m.setPaintProperty("route-line", "line-width", navigating ? width(6, 16) : width(4, 9));
+    if (m.getLayer("route-casing")) m.setPaintProperty("route-casing", "line-width", navigating ? width(10, 23) : width(7, 14));
+  }, [ready, quietMap, navigating]);
+  const arriveAt = now && drive.left ? new Date(now.getTime() + drive.left.s * 1000).toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "";
+
   return (
-    <div className="mapview">
+    <div className="mapview" data-parts={showParts} data-nav={navigating}>
       <div ref={box} className="map-canvas" aria-label={t.title} />
 
       <div className="map-top">
@@ -590,19 +633,32 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
             <input
               type="search" value={query} placeholder={t.search} aria-label={t.search}
               autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search"
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter" && results?.[0]) choose(results[0]); if (e.key === "Escape") setQuery(""); }}
+              onChange={(e) => { setQuery(e.target.value); setPicked(null); setParts(splitAddress(e.target.value)); if (!e.target.value) setShowParts(false); }}
+              onKeyDown={(e) => { if (e.key === "Enter" && shown?.[0]) choose(shown[0]); if (e.key === "Escape") clearSearch(); }}
             />
-            {query && <button type="button" className="map-search-x" aria-label={t.clear} onClick={() => setQuery("")}><Icon.Close size={14} /></button>}
+            {query && <button type="button" className="map-search-x" aria-label={t.clear} onClick={clearSearch}><Icon.Close size={14} /></button>}
           </label>
           <button className="btn btn--icon map-btn map-btn--locate" onClick={() => void locate()} aria-label={t.locate} title={t.locate} disabled={!ready}><Icon.Locate size={26} /></button>
         </div>
-        {query.trim().length >= 3 && (
+        {showParts && (
+          <div className="map-parts" role="group" aria-label={NAV[lang].parts}>
+            {(["street", "number", "postcode"] as const).map((k) => (
+              <label key={k} className={`map-part map-part--${k}`}>
+                <span>{NAV[lang][k]}</span>
+                <input value={parts[k]} autoComplete="off" autoCorrect="off" spellCheck={false} enterKeyHint="search"
+                  inputMode={k === "postcode" ? "numeric" : "text"} maxLength={k === "street" ? 60 : k === "number" ? 8 : 5}
+                  onChange={(e) => editPart(k, e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter" && shown?.[0]) choose(shown[0]); }} />
+              </label>
+            ))}
+          </div>
+        )}
+        {query !== picked && query.trim().length >= 3 && (
           <div className="map-results" role="listbox" aria-label={t.search}>
             {searching && !results && <div className="small map-result-note">{t.searching}</div>}
             {searchErr && <div className="small map-result-note">{t.searchError}</div>}
             {results?.length === 0 && !searchErr && <div className="small map-result-note">{t.noResults}</div>}
-            {results?.map((p) => (
+            {shown?.map((p) => (
               <button key={`${p.lat},${p.lng},${p.title}`} role="option" aria-selected={false} className="map-result" onClick={() => choose(p)}>
                 <Icon.Pin size={16} />
                 <span><b>{p.title}</b><small>{p.sub}</small></span>
@@ -841,6 +897,23 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         </>
       )}
 
+      {drive.phase === "active" && drive.turn && turn && (
+        <div className="nav-top" role="status">
+          <div className="nav-main">
+            <div className="nav-dist"><span className="nav-arrow" aria-hidden>{turn.arrow}</span><b>{formatKm(drive.turn.inM, lang)}</b></div>
+            <div className="nav-where">
+              <strong>{turn.road || turn.action}</strong>
+              <span>{[turn.road ? turn.action : "", turn.toward].filter(Boolean).join(" · ")}</span>
+            </div>
+          </div>
+          {drive.turn.lanes && drive.turn.inM < 400 && (
+            <div className="nav-lanes" aria-hidden>
+              {drive.turn.lanes.map((l, i) => <span key={i} data-valid={l.valid}>{ARROW[l.dir] ?? "↑"}</span>)}
+            </div>
+          )}
+          {then && <div className="nav-then">{NAV[lang].then} <span aria-hidden>{then.arrow}</span> {then.road || then.action}</div>}
+        </div>
+      )}
       {drive.phase !== "idle" && (
         <div className="drive-bar" role="region" aria-live="polite" aria-label={t.drive}>
           {drive.phase === "loading" && <div className="row" style={{ gap: 10 }}><span className="spinner" /> <span>{t.driveRoute}</span></div>}
@@ -854,22 +927,35 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
                   <span className="small" style={{ color: "var(--muted)" }}>{drive.target?.name} · {t.driveNoTraffic}</span>
                 </div>
               )}
+              {!drive.error && <p className="small" style={{ margin: 0 }}>{NAV[lang].safety}</p>}
               <div className="row" style={{ gap: 10 }}>
-                {!drive.error && <button className="btn btn--primary grow" onClick={drive.start}>{t.driveStart}</button>}
+                {!drive.error && <button className="btn btn--primary grow" onClick={() => { clearSearch(); drive.start(); }}>{t.driveStart}</button>}
                 <button className="btn btn--soft" aria-label={t.closeCard} onClick={() => drive.end("button")}><Icon.Close size={16} /></button>
               </div>
             </>
           )}
-          {(drive.phase === "active" || drive.phase === "arrived") && (
+          {navigating && (
             <>
-              <div className="stack" style={{ gap: 2 }}>
-                {drive.phase === "arrived"
-                  ? <strong className="drive-eta">{t.driveArrived}</strong>
-                  : <strong className="drive-eta">{drive.rerouting ? t.driveOff : drive.left ? fmt(t.driveLeft, { d: formatKm(drive.left.m, lang), t: formatMin(drive.left.s) }) : ""}</strong>}
-                <span className="small" style={{ color: "var(--muted)" }}>{fmt(t.driveTo, { s: drive.target?.name ?? "" })}</span>
-                {!drive.wakeSupported && <span className="small" style={{ color: "var(--muted)" }}>{t.driveKeepOn}</span>}
+              <div className="nav-float">
+                {drive.phase === "active" && drive.kmh !== null && <span className="nav-speed"><b>{drive.kmh}</b>km/h</span>}
+                {drive.phase === "active" && drive.street && <span className="nav-street">{drive.street}</span>}
+                {!drive.following && drive.phase === "active" && <button className="btn nav-recentre" onClick={drive.recentre}>{NAV[lang].recentre}</button>}
               </div>
-              <button className="btn btn--soft" onClick={() => drive.end("button")}>{t.driveEnd}</button>
+              {lastStretch && (
+                <ul className="nav-key">
+                  {(["free", "paid", "residents", "ban"] as const).map((c) => <li key={c}><i style={{ background: CLASS_COLOR[c] }} aria-hidden />{NAV[lang].key[c]}</li>)}
+                </ul>
+              )}
+              <div className="nav-foot">
+                <div className="nav-eta">
+                  {drive.phase === "arrived"
+                    ? <strong>{t.driveArrived}</strong>
+                    : <strong>{drive.rerouting ? t.driveOff : drive.left ? formatMin(drive.left.s) : ""}</strong>}
+                  <span>{drive.phase === "active" && drive.left && !drive.rerouting ? `${formatKm(drive.left.m, lang)} · ${fmt(NAV[lang].arrive, { t: arriveAt })}` : fmt(t.driveTo, { s: drive.target?.name ?? "" })}</span>
+                  {!drive.wakeSupported && <span>{t.driveKeepOn}</span>}
+                </div>
+                <button className="btn nav-exit" onClick={() => drive.end("button")}>{NAV[lang].exit}</button>
+              </div>
             </>
           )}
         </div>

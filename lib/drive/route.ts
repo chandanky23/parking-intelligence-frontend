@@ -10,6 +10,17 @@ export interface Route {
   durationS: number;
   /** [lng, lat] points along the road */
   coords: LngLat[];
+  /** turn instructions (driving only) */
+  steps?: Step[];
+}
+
+export interface Lane { dir: string; valid: boolean }
+export interface Step { type: string; modifier: string; name: string; ref?: string; dest?: string; exit: number | null; at: LngLat; lanes?: Lane[] }
+
+interface OsrmStep {
+  name?: string; ref?: string; destinations?: string;
+  maneuver?: { type?: string; modifier?: string; exit?: number; location?: LngLat };
+  intersections?: { lanes?: { indications?: string[]; valid?: boolean }[] }[];
 }
 
 /** Keep at most `max` points, always the first and the last (straight lines between kept points stay on the road at city scale). */
@@ -22,14 +33,24 @@ export function thin(coords: LngLat[], max = 300): LngLat[] {
 }
 
 export function parseOsrm(json: unknown): Route | null {
-  const r = (json as { code?: string; routes?: { distance?: number; duration?: number; geometry?: { coordinates?: unknown } }[] } | null);
+  const r = (json as { code?: string; routes?: { distance?: number; duration?: number; geometry?: { coordinates?: unknown }; legs?: { steps?: OsrmStep[] }[] }[] } | null);
   if (!r || r.code !== "Ok" || !r.routes?.length) return null;
   const rt = r.routes[0];
   const raw = rt.geometry?.coordinates;
   if (!Array.isArray(raw) || raw.length < 2 || !Number.isFinite(rt.distance) || !Number.isFinite(rt.duration)) return null;
   const coords = raw.filter((p): p is LngLat => Array.isArray(p) && p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1])).map((p) => [p[0], p[1]] as LngLat);
   if (coords.length < 2) return null;
-  return { distanceM: Math.round(rt.distance as number), durationS: Math.round(rt.duration as number), coords: thin(coords) };
+  const steps = (rt.legs ?? []).flatMap((l) => l.steps ?? []).flatMap((s): Step[] => {
+    const m = s.maneuver;
+    if (!m?.type || !Array.isArray(m.location)) return [];
+    // a lane can allow several directions: for the right lane show the one we take
+    const lanes = s.intersections?.[0]?.lanes?.map((l) => ({ dir: (l.valid && l.indications?.find((d) => d === m.modifier)) || l.indications?.[0] || "none", valid: !!l.valid }));
+    return [{
+      type: m.type, modifier: m.modifier ?? "", name: s.name ?? "", exit: m.exit ?? null, at: m.location,
+      ...(s.ref ? { ref: s.ref } : {}), ...(s.destinations ? { dest: s.destinations } : {}), ...(lanes?.length ? { lanes } : {}),
+    }];
+  });
+  return { distanceM: Math.round(rt.distance as number), durationS: Math.round(rt.duration as number), coords: thin(coords, 800), ...(steps.length ? { steps } : {}) };
 }
 
 const K = 111_320;

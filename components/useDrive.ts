@@ -1,8 +1,9 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import type { GeoJSONSource, Map as MLMap } from "maplibre-gl";
+import type { GeoJSONSource, Map as MLMap, Marker } from "maplibre-gl";
 import { createArrival } from "@/lib/drive/arrival";
 import { progress, type Route } from "@/lib/drive/route";
+import { currentStreet, nextTurn, roadBearing, type Turn } from "@/lib/drive/nav";
 import { getPosition } from "@/lib/client/geo";
 import { track } from "@/lib/client/track";
 import { savePending } from "@/lib/drive/pending";
@@ -11,6 +12,14 @@ import type { PromptContext } from "./ArrivalPrompt";
 export interface DriveTarget { lat: number; lng: number; place: string | null; side: "l" | "r" | null; name: string }
 export type DrivePhase = "idle" | "loading" | "preview" | "active" | "arrived";
 type Err = "noroute" | "loc" | null;
+
+/** The car on the map: an arrow that lies flat and points where we drive. */
+function carElement(): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "nav-car";
+  el.innerHTML = '<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="#fff"/><path d="M24 9 36 37 24 31 12 37Z" fill="#2563eb"/></svg>';
+  return el;
+}
 
 const EMPTY = { type: "FeatureCollection", features: [] } as never;
 const line = (r: Route | null) => (r ? ({ type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: r.coords } }] } as never) : EMPTY);
@@ -29,8 +38,15 @@ async function fetchRoute(from: { lat: number; lng: number }, to: { lat: number;
  * Drive mode on the parking map: preview a driving route (nothing starts by itself), then follow the driver,
  * keep the screen on, notice arrival and ask "did you get a spot?". Position data stays on the phone.
  */
-export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; setYou: (p: { lat: number; lng: number }) => void }) {
-  const { map, ready, setYou } = opts;
+export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typeof import("maplibre-gl") | null>; ready: boolean; setYou: (p: { lat: number; lng: number }) => void }) {
+  const { map: mapRef, ml: mlRef, ready, setYou } = opts;
+  const [turn, setTurn] = useState<Turn | null>(null);
+  const [street, setStreet] = useState("");
+  const [kmh, setKmh] = useState<number | null>(null);
+  const [following, setFollowing] = useState(true);
+  const car = useRef<Marker | null>(null);
+  const here = useRef<{ lat: number; lng: number } | null>(null);
+  const heading = useRef(0);
   const [phase, setPhase] = useState<DrivePhase>("idle");
   const [target, setTarget] = useState<DriveTarget | null>(null);
   const [route, setRoute] = useState<Route | null>(null);
@@ -52,23 +68,62 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; s
 
   // the route line (blue, white outline) lives below the position dot
   useEffect(() => {
-    const m = map.current;
+    const m = mapRef.current;
     if (!m || !ready || m.getSource("route")) return;
     m.addSource("route", { type: "geojson", data: EMPTY });
     const before = m.getLayer("you-halo") ? "you-halo" : undefined;
     m.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#fff", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 7, 18, 14] } }, before);
     m.addLayer({ id: "route-line", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#2563eb", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 4, 18, 9] } }, before);
-  }, [map, ready]);
+  }, [mapRef, ready]);
 
   useEffect(() => {
     routeRef.current = route;
-    (map.current?.getSource("route") as GeoJSONSource | undefined)?.setData(line(route));
-  }, [map, route]);
+    (mapRef.current?.getSource("route") as GeoJSONSource | undefined)?.setData(line(route));
+  }, [mapRef, route]);
 
   const releaseLock = useCallback(() => { void lock.current?.release().catch(() => {}); lock.current = null; }, []);
   const acquireLock = useCallback(async () => {
     try { lock.current = (await navigator.wakeLock?.request("screen")) ?? null; } catch { /* not supported or refused: the screen may dim */ }
   }, []);
+
+  /** Heading-up, tilted view with the car in the lower part of the screen. */
+  const follow = useCallback(() => {
+    const m = mapRef.current, at = here.current;
+    if (!m || !at) return;
+    m.easeTo({ center: [at.lng, at.lat], zoom: 17.5, pitch: 55, bearing: heading.current, padding: { top: Math.round(m.getContainer().clientHeight * 0.35), bottom: 60, left: 0, right: 0 }, duration: 800 });
+  }, [mapRef]);
+
+  /** Move the car, turn the map and update what the driver reads. */
+  const drivePosition = useCallback((at: { lat: number; lng: number }, gps: { heading: number | null; speed: number | null }) => {
+    here.current = at;
+    const r = routeRef.current;
+    const moving = (gps.speed ?? 0) > 1.5 && gps.heading !== null && Number.isFinite(gps.heading);
+    heading.current = (moving ? gps.heading : r ? roadBearing(r.coords, at.lat, at.lng) : null) ?? heading.current;
+    const m = mapRef.current, lib = mlRef.current;
+    if (m && lib) {
+      car.current ??= new lib.Marker({ element: carElement(), rotationAlignment: "map", pitchAlignment: "viewport" }).setLngLat([at.lng, at.lat]).addTo(m);
+      car.current.setLngLat([at.lng, at.lat]).setRotation(heading.current);
+    }
+    setTurn(r ? nextTurn(r, at.lat, at.lng) : null);
+    setStreet(r ? currentStreet(r, at.lat, at.lng) : "");
+    setKmh(gps.speed !== null && gps.speed >= 0 ? Math.round(gps.speed * 3.6) : null);
+    if (Date.now() > resting.current) { setFollowing(true); follow(); }
+  }, [follow, mapRef, mlRef]);
+
+  const recentre = useCallback(() => { resting.current = 0; setFollowing(true); follow(); }, [follow]);
+
+  /** Back to the normal flat, north-up map. */
+  const leaveDriveView = useCallback(() => {
+    car.current?.remove();
+    car.current = null;
+    setTurn(null);
+    setStreet("");
+    setKmh(null);
+    setFollowing(true);
+    resting.current = 0;
+    const m = mapRef.current;
+    if (m && (m.getPitch() || m.getBearing())) m.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 600 });
+  }, [mapRef]);
 
   const stopWatch = useCallback(() => {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
@@ -78,6 +133,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; s
 
   const end = useCallback((how: "button" | "arrived" | "answered" | "left") => {
     stopWatch();
+    leaveDriveView();
     arrival.current = null;
     setRoute(null);
     setLeft(null);
@@ -85,7 +141,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; s
     targetRef.current = null;
     setPhaseBoth("idle");
     track("drive_ended", { how });
-  }, [stopWatch]);
+  }, [leaveDriveView, stopWatch]);
 
   /** Show the route as a possibility (with distance and time). Nothing is tracked or started yet. */
   const preview = useCallback(async (to: DriveTarget) => {
@@ -98,6 +154,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; s
       const pos = await getPosition();
       from = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       setYou(from);
+      here.current = from;
     } catch {
       setError("loc");
       setPhaseBoth("preview");
@@ -110,12 +167,12 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; s
     setLeft({ m: r.distanceM, s: r.durationS });
     setPhaseBoth("preview");
     track("drive_previewed", { ok: true });
-    const m = map.current;
+    const m = mapRef.current;
     if (m) {
       const lngs = r.coords.map((c) => c[0]), lats = r.coords.map((c) => c[1]);
       m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top: 150, bottom: 230, left: 40, right: 40 }, maxZoom: 17, duration: 700 });
     }
-  }, [map, setYou]);
+  }, [mapRef, setYou]);
 
   const reroute = useCallback(async (from: { lat: number; lng: number }) => {
     const to = targetRef.current;
@@ -136,22 +193,24 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; s
     arrival.current = createArrival(to);
     offCount.current = 0;
     void acquireLock();
+    resting.current = 0;
+    // change the view at once, from the position the route started at; the first GPS fix may take a moment
+    if (here.current) drivePosition(here.current, { heading: null, speed: null });
     watch.current = navigator.geolocation.watchPosition(
       (p) => {
-        const here = { lat: p.coords.latitude, lng: p.coords.longitude };
-        setYou(here);
-        const m = map.current;
-        if (m && Date.now() > resting.current) m.easeTo({ center: [here.lng, here.lat], zoom: Math.max(m.getZoom(), 16.5), duration: 700 });
+        const at = { lat: p.coords.latitude, lng: p.coords.longitude };
+        setYou(at);
+        if (phaseRef.current === "active" || phaseRef.current === "arrived") drivePosition(at, { heading: p.coords.heading, speed: p.coords.speed });
         const r = routeRef.current;
         if (r && phaseRef.current === "active") {
-          const pr = progress(r, here.lat, here.lng);
+          const pr = progress(r, at.lat, at.lng);
           setLeft({ m: pr.remainingM, s: pr.remainingS });
           offCount.current = pr.off > 60 ? offCount.current + 1 : 0;
-          if (offCount.current >= 3) { offCount.current = 0; void reroute(here); }
+          if (offCount.current >= 3) { offCount.current = 0; void reroute(at); }
         }
-        for (const ev of arrival.current?.push({ ...here, t: Date.now(), acc: p.coords.accuracy, speed: p.coords.speed }) ?? []) {
+        for (const ev of arrival.current?.push({ ...at, t: Date.now(), acc: p.coords.accuracy, speed: p.coords.speed }) ?? []) {
           const to2 = targetRef.current;
-          if (ev.type === "arrived") { setPhaseBoth("arrived"); setRoute(null); track("drive_arrived", {}); }
+          if (ev.type === "arrived") { setPhaseBoth("arrived"); setRoute(null); setTurn(null); track("drive_arrived", {}); }
           else if (ev.type === "prompt" && to2) setPrompt({ place: to2.place ?? "", side: to2.side, waitedS: ev.waitedS, via: "prompt" });
           else if (ev.type === "left" && to2) {
             // driving on: do not ask now (they are driving). Remember it and ask the next time the map is opened.
@@ -163,17 +222,19 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; s
       () => { /* a missed fix is fine; the next one comes */ },
       { enableHighAccuracy: true, maximumAge: 2000, timeout: 15_000 },
     );
-  }, [acquireLock, end, map, reroute, setYou]);
+  }, [acquireLock, drivePosition, end, reroute, setYou]);
 
   // the driver moves the map by hand: do not fight them for a few seconds
   useEffect(() => {
-    const m = map.current;
+    const m = mapRef.current;
     if (!m || !ready) return;
-    const hold = (e: { originalEvent?: unknown }) => { if (e.originalEvent) resting.current = Date.now() + 8000; };
+    const hold = (e: { originalEvent?: unknown }) => { if (e.originalEvent) { resting.current = Date.now() + 8000; if (phaseRef.current === "active") setFollowing(false); } };
     m.on("dragstart", hold);
     m.on("zoomstart", hold);
-    return () => { m.off("dragstart", hold); m.off("zoomstart", hold); };
-  }, [map, ready]);
+    m.on("rotatestart", hold);
+    m.on("pitchstart", hold);
+    return () => { m.off("dragstart", hold); m.off("zoomstart", hold); m.off("rotatestart", hold); m.off("pitchstart", hold); };
+  }, [mapRef, ready]);
 
   // the browser drops the screen lock when the tab is hidden: take it again when the driver comes back
   useEffect(() => {
@@ -185,5 +246,5 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ready: boolean; s
   useEffect(() => stopWatch, [stopWatch]);
 
   const wakeSupported = typeof navigator !== "undefined" && "wakeLock" in navigator;
-  return { wakeSupported, phase, target, route, left, error, rerouting, prompt, preview, start, end, closePrompt: () => { setPrompt(null); if (phaseRef.current !== "idle") end("answered"); } };
+  return { turn, street, kmh, following, recentre, wakeSupported, phase, target, route, left, error, rerouting, prompt, preview, start, end, closePrompt: () => { setPrompt(null); if (phaseRef.current !== "idle") end("answered"); } };
 }
