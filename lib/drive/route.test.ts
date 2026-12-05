@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatKm, formatMin, parseOsrm, progress, snap, thin, type LngLat } from "./route";
+import { formatKm, formatMin, parseOsrm, progress, snap, thin, type LngLat, nearGoal } from "./route";
 
 const line: LngLat[] = [[13.4, 52.5], [13.41, 52.5], [13.41, 52.51]]; // east ~680 m, then north ~1110 m
 
@@ -56,4 +56,11 @@ describe("format", () => {
     expect(formatMin(20)).toBe("1 min");
     expect(formatMin(269)).toBe("4 min");
   });
+});
+
+describe("nearGoal", () => {
+  const goal = { lat: 52.5, lng: 13.4 };
+  it("counts a short road distance", () => expect(nearGoal(200, null, null)).toBe(true));
+  it("counts a destination close by even when the road loops", () => expect(nearGoal(1400, { lat: 52.501, lng: 13.4 }, goal)).toBe(true));
+  it("is false when far both ways", () => expect(nearGoal(1400, { lat: 52.51, lng: 13.4 }, goal)).toBe(false));
 });

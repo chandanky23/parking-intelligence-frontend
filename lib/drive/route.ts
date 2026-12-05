@@ -83,3 +83,14 @@ export const formatKm = (m: number, lang: "de" | "en") => {
   return `${lang === "de" ? v.replace(".", ",") : v} km`;
 };
 export const formatMin = (s: number) => `${Math.max(1, Math.round(s / 60))} min`;
+
+/**
+ * Close enough to the destination to start looking for parking: by road, or as the crow flies. One-way streets can
+ * leave a long loop to drive while the destination is just across the road.
+ */
+export function nearGoal(leftM: number | null, at: { lat: number; lng: number } | null, goal: { lat: number; lng: number } | null, within = 300): boolean {
+  if (leftM !== null && leftM < within) return true;
+  if (!at || !goal) return false;
+  const p: LngLat = [goal.lng, goal.lat];
+  return snap([p, p], at.lat, at.lng).off < within;
+}

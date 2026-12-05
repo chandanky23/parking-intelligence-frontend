@@ -38,7 +38,7 @@ import { findAlternatives, type Alt } from "@/lib/osm/alternatives";
 import { zoneNotice, type ZoneRow } from "@/lib/osm/zonenew";
 import { readPending, clearPending } from "@/lib/drive/pending";
 import { useDrive } from "./useDrive";
-import { formatKm, formatMin } from "@/lib/drive/route";
+import { formatKm, formatMin, nearGoal } from "@/lib/drive/route";
 import { NAV } from "@/lib/content/nav";
 import { DrivePanel, KIND_COLOR } from "./DrivePanel";
 import { parkingOptions } from "@/lib/drive/parking-options";
@@ -611,7 +611,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const shown = results && rankResults(results, parts).slice(0, 5);
   const navigating = drive.phase === "active" || drive.phase === "arrived";
   // while driving only the route is drawn; parking colours come back for the last stretch, when looking for a space
-  const lastStretch = drive.phase === "arrived" || (drive.phase === "active" && (!!drive.picked || (!!drive.left && drive.left.m < 300)));
+  const lastStretch = drive.phase === "arrived" || (drive.phase === "active" && (!!drive.picked || nearGoal(drive.left?.m ?? null, you, drive.target)));
   const quietMap = navigating && !lastStretch;
   useEffect(() => {
     const m = mapRef.current;
