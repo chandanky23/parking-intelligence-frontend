@@ -47,6 +47,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
   const car = useRef<Marker | null>(null);
   const here = useRef<{ lat: number; lng: number } | null>(null);
   const heading = useRef(0);
+  const northUp = useRef(false);
   const [phase, setPhase] = useState<DrivePhase>("idle");
   const [target, setTarget] = useState<DriveTarget | null>(null);
   const [route, setRoute] = useState<Route | null>(null);
@@ -90,7 +91,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
   const follow = useCallback(() => {
     const m = mapRef.current, at = here.current;
     if (!m || !at) return;
-    m.easeTo({ center: [at.lng, at.lat], zoom: 17.5, pitch: 55, bearing: heading.current, padding: { top: Math.round(m.getContainer().clientHeight * 0.35), bottom: 60, left: 0, right: 0 }, duration: 800 });
+    m.easeTo({ center: [at.lng, at.lat], zoom: 17.5, pitch: northUp.current ? 0 : 55, bearing: northUp.current ? 0 : heading.current, padding: { top: Math.round(m.getContainer().clientHeight * 0.3), bottom: 0, left: 0, right: 0 }, duration: 800 });
   }, [mapRef]);
 
   /** Move the car, turn the map and update what the driver reads. */
@@ -112,6 +113,9 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
 
   const recentre = useCallback(() => { resting.current = 0; setFollowing(true); follow(); }, [follow]);
 
+  /** Compass tap: switch between "the way I drive is up" and "north is up". */
+  const toggleNorth = useCallback(() => { northUp.current = !northUp.current; recentre(); }, [recentre]);
+
   /** Back to the normal flat, north-up map. */
   const leaveDriveView = useCallback(() => {
     car.current?.remove();
@@ -121,6 +125,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     setKmh(null);
     setFollowing(true);
     resting.current = 0;
+    northUp.current = false;
     const m = mapRef.current;
     if (m && (m.getPitch() || m.getBearing())) m.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 600 });
   }, [mapRef]);
@@ -170,7 +175,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     const m = mapRef.current;
     if (m) {
       const lngs = r.coords.map((c) => c[0]), lats = r.coords.map((c) => c[1]);
-      m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top: 150, bottom: 230, left: 40, right: 40 }, maxZoom: 17, duration: 700 });
+      m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: m.getContainer().clientHeight < 540 ? { top: 70, bottom: 30, left: Math.round(m.getContainer().clientWidth * 0.46), right: 50 } : { top: 150, bottom: 230, left: 40, right: 40 }, maxZoom: 17, duration: 700 });
     }
   }, [mapRef, setYou]);
 
@@ -246,5 +251,5 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
   useEffect(() => stopWatch, [stopWatch]);
 
   const wakeSupported = typeof navigator !== "undefined" && "wakeLock" in navigator;
-  return { turn, street, kmh, following, recentre, wakeSupported, phase, target, route, left, error, rerouting, prompt, preview, start, end, closePrompt: () => { setPrompt(null); if (phaseRef.current !== "idle") end("answered"); } };
+  return { turn, street, kmh, following, recentre, toggleNorth, wakeSupported, phase, target, route, left, error, rerouting, prompt, preview, start, end, closePrompt: () => { setPrompt(null); if (phaseRef.current !== "idle") end("answered"); } };
 }

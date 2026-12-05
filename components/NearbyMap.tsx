@@ -39,7 +39,10 @@ import { zoneNotice, type ZoneRow } from "@/lib/osm/zonenew";
 import { readPending, clearPending } from "@/lib/drive/pending";
 import { useDrive } from "./useDrive";
 import { formatKm, formatMin } from "@/lib/drive/route";
-import { ARROW, NAV, turnText } from "@/lib/content/nav";
+import { NAV } from "@/lib/content/nav";
+import { NavBanner } from "./NavBanner";
+import { Compass } from "./Compass";
+import { WALK } from "@/lib/content/walk";
 import { EMPTY_PARTS, composeAddress, rankResults, retryWithoutPostcode, splitAddress, type AddressParts } from "@/lib/search/address";
 
 const BERLIN: [number, number] = [13.405, 52.52];
@@ -603,8 +606,6 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   };
   const shown = results && rankResults(results, parts).slice(0, 5);
   const navigating = drive.phase === "active" || drive.phase === "arrived";
-  const turn = drive.turn ? turnText(drive.turn, lang) : null;
-  const then = drive.turn?.then ? turnText(drive.turn.then, lang) : null;
   // while driving only the route is drawn; parking colours come back for the last stretch, when looking for a space
   const lastStretch = drive.phase === "arrived" || (drive.phase === "active" && !!drive.left && drive.left.m < 300);
   const quietMap = navigating && !lastStretch;
@@ -897,23 +898,8 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         </>
       )}
 
-      {drive.phase === "active" && drive.turn && turn && (
-        <div className="nav-top" role="status">
-          <div className="nav-main">
-            <div className="nav-dist"><span className="nav-arrow" aria-hidden>{turn.arrow}</span><b>{formatKm(drive.turn.inM, lang)}</b></div>
-            <div className="nav-where">
-              <strong>{turn.road || turn.action}</strong>
-              <span>{[turn.road ? turn.action : "", turn.toward].filter(Boolean).join(" · ")}</span>
-            </div>
-          </div>
-          {drive.turn.lanes && drive.turn.inM < 400 && (
-            <div className="nav-lanes" aria-hidden>
-              {drive.turn.lanes.map((l, i) => <span key={i} data-valid={l.valid}>{ARROW[l.dir] ?? "↑"}</span>)}
-            </div>
-          )}
-          {then && <div className="nav-then">{NAV[lang].then} <span aria-hidden>{then.arrow}</span> {then.road || then.action}</div>}
-        </div>
-      )}
+      {drive.phase === "active" && drive.turn && <NavBanner turn={drive.turn} lang={lang} />}
+      {navigating && ready && <Compass map={mapRef} lang={lang} label={WALK[lang].compass} onClick={drive.toggleNorth} />}
       {drive.phase !== "idle" && (
         <div className="drive-bar" role="region" aria-live="polite" aria-label={t.drive}>
           {drive.phase === "loading" && <div className="row" style={{ gap: 10 }}><span className="spinner" /> <span>{t.driveRoute}</span></div>}

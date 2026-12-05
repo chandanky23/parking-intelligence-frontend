@@ -33,7 +33,7 @@ export async function GET(req: Request) {
   if (!from || !to) return apiError("bad_request", 400);
   if (!allowed(clientIp(req))) return apiError("rate_limited", 429);
   try {
-    const url = `${sp.get("mode") === "foot" ? FOOT : BASE}/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson&steps=${sp.get("mode") === "foot" ? "false" : "true"}`;
+    const url = `${sp.get("mode") === "foot" ? FOOT : BASE}/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson&steps=true`;
     const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
     if (!res.ok) return apiError("server_error", 502);
     const route = parseOsrm(await res.json());
