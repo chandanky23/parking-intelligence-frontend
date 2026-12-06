@@ -30,6 +30,7 @@ export const EVENT_SCHEMAS = {
     option: z.number().int().min(0).max(4),
   }),
   map_time_changed: z.object({ option: z.number().int().min(0).max(4) }),
+  map_mine_filter: z.object({ fav: z.boolean(), recent: z.boolean(), only: z.boolean() }),
   map_search: z.object({ outcome: z.enum(["picked", "none", "error"]), count: z.number().int().min(0).max(10) }),
   map_legend_opened: z.object({}),
   map_details_closed: z.object({ via: z.enum(["button", "swipe", "escape"]) }),

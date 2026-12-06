@@ -5,6 +5,8 @@ export interface PlacesText {
   now: string; soon: string; ok: string; remove: string; note: string; local: string;
   noFav: string; noHist: string; showMap: string; walk: string; rename: string; renameAsk: string; parkedFor: string; zone: string; unnamed: string;
   export: string; clear: string; clearAsk: string;
+  /** map filter chips */
+  mapFav: string; mapRecent: string; mapOnly: string; mapOnlyHint: string;
 }
 
 export const PLACES: Record<Locale, PlacesText> = {
@@ -20,6 +22,7 @@ export const PLACES: Record<Locale, PlacesText> = {
     noHist: "Noch nichts. Jedes „Ich parke hier“ erscheint hier.",
     showMap: "Auf der Karte", walk: "Hinlaufen", rename: "Umbenennen", renameAsk: "Name für diesen Ort", parkedFor: "{d} geparkt", zone: "Zone {z}", unnamed: "Parkplatz",
     export: "Exportieren (JSON)", clear: "Verlauf löschen", clearAsk: "Den ganzen Verlauf auf diesem Gerät löschen?",
+    mapFav: "Favoriten", mapRecent: "Zuletzt", mapOnly: "Nur meine", mapOnlyHint: "Blendet alles andere auf der Karte aus",
   },
   en: {
     save: "Favourite", saved: "Favourite", full: "20 favourites at most",
@@ -33,5 +36,6 @@ export const PLACES: Record<Locale, PlacesText> = {
     noHist: "Nothing yet. Every “I'll park here” appears here.",
     showMap: "On the map", walk: "Walk there", rename: "Rename", renameAsk: "Name for this place", parkedFor: "parked {d}", zone: "Zone {z}", unnamed: "Parking spot",
     export: "Export (JSON)", clear: "Clear history", clearAsk: "Delete the whole history on this device?",
+    mapFav: "Favourites", mapRecent: "Recent", mapOnly: "Only mine", mapOnlyHint: "Hides everything else on the map",
   },
 };

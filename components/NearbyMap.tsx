@@ -32,6 +32,8 @@ import { RentalNote } from "./RentalNote";
 import { holidayNotice } from "@/lib/content/holiday";
 import { PLACES } from "@/lib/content/places";
 import { MAX_PLACES, placesStore } from "@/lib/client/places";
+import { historyStore } from "@/lib/client/history";
+import { recentPins } from "@/lib/mine";
 import { zoneAt } from "@/lib/osm/places";
 import { ArrivalPrompt, type PromptContext } from "./ArrivalPrompt";
 import { findAlternatives, type Alt } from "@/lib/osm/alternatives";
@@ -179,6 +181,11 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const [parkFor, setParkFor] = useState<{ verdict: Verdict; lat: number; lng: number } | null>(null);
   const spot = spotStore.use();
   const places = placesStore.use();
+  const history = historyStore.use();
+  // "mine": show saved places and recent spots; "only" hides everything else (kept on this phone)
+  const [mine, setMine] = useState({ fav: false, recent: false, only: false });
+  const minePins = useRef<Marker[]>([]);
+  const onlyMine = mine.only && (mine.fav || mine.recent);
   const carRef = useRef<Marker | null>(null);
   const drive = useDrive({ map: mapRef, ml: mlRef, ready, setYou });
   const driving = useRef(false);
@@ -653,15 +660,15 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     const m = mapRef.current;
     if (!m || !ready) return;
     const show = (ids: string[], on: boolean) => ids.forEach((id) => { if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", on ? "visible" : "none"); });
-    show(["casing", "solid", "lots", "lots-p"], !quietMap);
-    show(["none", "dash", "chk", "machines"], !navigating);
-    show(["bays", "bays-hit"], !navigating && showBays);
+    show(["casing", "solid", "lots", "lots-p"], !quietMap && !onlyMine);
+    show(["none", "dash", "chk", "machines"], !navigating && !onlyMine);
+    show(["bays", "bays-hit"], !navigating && showBays && !onlyMine);
     streetsForDriving(m, navigating);
     show(["you-halo", "you-dot"], !navigating); // the car arrow marks the position
     const width = (near: number, far: number) => ["interpolate", ["linear"], ["zoom"], 12, near, 18, far] as never;
     if (m.getLayer("route-line")) m.setPaintProperty("route-line", "line-width", navigating ? width(6, 16) : width(4, 9));
     if (m.getLayer("route-casing")) m.setPaintProperty("route-casing", "line-width", navigating ? width(10, 23) : width(7, 14));
-  }, [ready, quietMap, navigating, showBays]);
+  }, [ready, quietMap, navigating, showBays, onlyMine]);
   // the white pin marks the destination for the whole drive
   useEffect(() => {
     if (navigating && drive.target) markerRef.current?.setLngLat([drive.target.lng, drive.target.lat]);
@@ -675,6 +682,25 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     watch.observe(dock);
     return () => { watch.disconnect(); host.style.removeProperty("--dock-h"); };
   }, [navigating]);
+  // the favourites and recent spots as markers; a tap shows what applies there at the chosen time
+  useEffect(() => {
+    const m = mapRef.current, ml = mlRef.current;
+    for (const pin of minePins.current) pin.remove();
+    minePins.current = [];
+    if (!m || !ml || !ready || navigating) return;
+    const add = (lat: number, lng: number, kind: "fav" | "recent", label: string) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = `mine-pin mine-pin--${kind}`;
+      el.textContent = kind === "fav" ? "★" : "";
+      el.setAttribute("aria-label", label || (kind === "fav" ? PLACES[lang].favourites : PLACES[lang].mapRecent));
+      el.addEventListener("click", (ev) => { ev.stopPropagation(); void place(lat, lng, 45, "tap"); });
+      minePins.current.push(new ml.Marker({ element: el }).setLngLat([lng, lat]).addTo(m));
+    };
+    if (mine.fav) for (const p of places) add(p.lat, p.lng, "fav", p.label);
+    if (mine.recent) for (const p of recentPins(history, mine.fav ? places : [])) add(p.lat, p.lng, "recent", p.label);
+    return () => { for (const pin of minePins.current) pin.remove(); minePins.current = []; };
+  }, [ready, navigating, mine.fav, mine.recent, places, history, lang, place]);
   // a drive ended by hand before arriving can be picked up again for half an hour
   const [resume, setResume] = useState<Resume | null>(null);
   useEffect(() => {
@@ -697,6 +723,14 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     });
     return () => { off = true; };
   }, [drive.phase, you, speedRoute]);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(safeLocal.getItem("di.mapMine") ?? "null") as typeof mine | null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the phone's storage, which render may not
+      if (saved) setMine({ fav: !!saved.fav, recent: !!saved.recent, only: !!saved.only });
+    } catch { /* ignore a damaged value */ }
+  }, []);
+  const setMineSaved = (next: typeof mine) => { setMine(next); safeLocal.setItem("di.mapMine", JSON.stringify(next)); track("map_mine_filter", { fav: next.fav, recent: next.recent, only: next.only }); };
   // spoken turns, off until the driver switches them on
   const [voice, setVoice] = useState(false);
   useEffect(() => {
@@ -786,6 +820,11 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
           </button>
           {resume && drive.phase === "idle" && (
             <button className="pill pill--car" onClick={() => { clearResume(); void drive.preview(resume); }}>↩ {fmt(t.driveResume, { name: resume.name })}</button>
+          )}
+          <button className="pill" aria-pressed={mine.fav} onClick={() => setMineSaved({ ...mine, fav: !mine.fav })}>★ {PLACES[lang].mapFav}</button>
+          <button className="pill" aria-pressed={mine.recent} onClick={() => setMineSaved({ ...mine, recent: !mine.recent })}>{PLACES[lang].mapRecent}</button>
+          {(mine.fav || mine.recent) && (
+            <button className="pill" aria-pressed={mine.only} title={PLACES[lang].mapOnlyHint} onClick={() => setMineSaved({ ...mine, only: !mine.only })}>{PLACES[lang].mapOnly}</button>
           )}
           {t.when.map((label, i) => (
             <button key={label} className="pill" aria-pressed={whenIdx === i} onClick={() => { setWhenIdx(i); track("map_time_changed", { option: i }); }}>{label}</button>
