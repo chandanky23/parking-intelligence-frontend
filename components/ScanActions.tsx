@@ -11,10 +11,11 @@ interface Props {
   map: { title: string; sub: string };
   upload: string;
   guide: string;
+  mine: string;
 }
 
-/** Everything you can do from Home, as real buttons: two big ones with a one-line explanation, two smaller ones. */
-export function ScanActions({ lang, scan, map, upload, guide }: Props) {
+/** Home: the two things you do most (scan, map) as big buttons; the rest as one quiet row of small tools. */
+export function ScanActions({ lang, scan, map, upload, guide, mine }: Props) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   return (
@@ -29,13 +30,10 @@ export function ScanActions({ lang, scan, map, upload, guide }: Props) {
         <span className="grow"><b>{map.title}</b><small>{map.sub}</small></span>
         <Icon.Chevron size={18} />
       </Link>
-      <div className="grid2">
-        <button className="mini-action" onClick={() => input.current?.click()}>
-          <Icon.Upload size={18} /> {upload}
-        </button>
-        <Link href={`/${lang}/signs`} className="mini-action">
-          <Icon.Book size={18} /> {guide}
-        </Link>
+      <div className="tools">
+        <button className="tool" onClick={() => input.current?.click()}><Icon.Upload size={20} />{upload}</button>
+        <Link href={`/${lang}/signs`} className="tool"><Icon.Book size={20} />{guide}</Link>
+        <Link href={`/${lang}/places`} className="tool"><span aria-hidden style={{ fontSize: 20, lineHeight: "20px" }}>★</span>{mine}</Link>
       </div>
       <input
         ref={input}

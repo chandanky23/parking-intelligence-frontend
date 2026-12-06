@@ -9,7 +9,7 @@ export type AheadClass = "free" | "paid" | "residents";
 export interface Ahead {
   cls: AheadClass;
   /** side of the car when driving the route */
-  side: "left" | "right";
+  side: "left" | "right" | "both";
   /** metres until the stretch begins (0 = you are on it) */
   distM: number;
   lengthM: number;
@@ -74,4 +74,15 @@ export function merge(items: Ahead[], gap = 25): Ahead[] {
     else out.push({ ...a });
   }
   return out;
+}
+
+/** The same kind of parking on both sides at about the same place is one line: "on both sides". */
+export function bothSides(items: Ahead[], within = 40): Ahead[] {
+  const out: Ahead[] = [];
+  for (const a of items) {
+    const mate = a.side === "both" ? undefined : out.find((o) => o.cls === a.cls && o.side !== "both" && o.side !== a.side && Math.abs(o.distM - a.distM) <= within);
+    if (mate) { mate.side = "both"; mate.distM = Math.min(mate.distM, a.distM); mate.lengthM = Math.max(mate.lengthM, a.lengthM); }
+    else out.push({ ...a });
+  }
+  return out.sort((x, y) => x.distM - y.distM);
 }

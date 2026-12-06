@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { merge, parkingAhead } from "./ahead";
+import { bothSides, merge, parkingAhead } from "./ahead";
 import type { Line } from "@/lib/osm/style";
 
 // a route running north along lng 13.4 from lat 52.5; 0.001 deg lat ~ 111 m
@@ -35,5 +35,14 @@ describe("parkingAhead", () => {
     const m = merge([{ cls: "free", side: "right", distM: 100, lengthM: 40, key: "a" }, { cls: "free", side: "right", distM: 145, lengthM: 30, key: "b" }, { cls: "paid", side: "left", distM: 150, lengthM: 30, key: "c" }]);
     expect(m).toHaveLength(2);
     expect(m[0].lengthM).toBe(75);
+  });
+  it("joins the same kind on both sides at about the same place", () => {
+    const r = bothSides([
+      { cls: "free", side: "right", distM: 130, lengthM: 40, key: "a" },
+      { cls: "free", side: "left", distM: 140, lengthM: 60, key: "b" },
+      { cls: "paid", side: "left", distM: 135, lengthM: 30, key: "c" },
+      { cls: "free", side: "left", distM: 400, lengthM: 30, key: "d" },
+    ]);
+    expect(r.map((x) => `${x.cls}:${x.side}:${x.distM}`)).toEqual(["free:both:130", "paid:left:135", "free:left:400"]);
   });
 });

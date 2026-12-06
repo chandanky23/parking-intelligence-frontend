@@ -111,20 +111,40 @@ export function DrivePanel({ lang, phase, turn, destName, left, arriveAt, rerout
   );
 }
 
-/** The strip at the top while looking for a space: the nearest parking along the route, how far, and on which side. */
+/** A small road seen from above: a coloured bar on the side(s) of the road where you can park. */
+function RoadIcon({ side, color }: { side: Ahead["side"]; color: string }) {
+  return (
+    <svg className="ph-road" viewBox="0 0 36 40" aria-hidden>
+      <rect x="11" y="0" width="14" height="40" fill="#56627f" />
+      <path d="M18 3v6M18 15v6M18 27v6" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+      {side !== "right" && <rect x="3" y="4" width="6" height="32" rx="3" fill={color} stroke="#fff" strokeWidth="1.5" />}
+      {side !== "left" && <rect x="27" y="4" width="6" height="32" rx="3" fill={color} stroke="#fff" strokeWidth="1.5" />}
+    </svg>
+  );
+}
+
+/** The strip at the top while looking for a space: what kind of parking comes next, on which side, and how far. */
 export function ParkHead({ lang, items }: { lang: Locale; items: Ahead[] }) {
   const A = PANEL[lang].ahead;
+  const when = (a: Ahead) => (a.distM < 15 ? A.here : fmt(A.inD, { d: formatKm(a.distM, lang) }));
+  const [first, ...rest] = items;
   return (
-    <div className="ph" role="status" aria-live="polite" data-n={Math.min(items.length, 2)}>
-      {items.length === 0 ? <span className="ph-none">{A.none}</span> : items.slice(0, 2).map((a) => (
-        <span key={a.key} className="ph-item" data-side={a.side}>
-          <i style={{ background: CLASS_COLOR[a.cls] }} aria-hidden />
-          <b>{A[a.cls]}</b>
-          <span className="ph-side" aria-hidden>{a.side === "left" ? "←" : "→"}</span>
-          <span>{A[a.side]}</span>
-          <em>{a.distM < 15 ? A.here : formatKm(a.distM, lang)}</em>
-        </span>
-      ))}
+    <div className="ph" role="status" aria-live="polite">
+      {!first ? <span className="ph-none">{A.none}</span> : (
+        <>
+          <div className="ph-main">
+            <RoadIcon side={first.side} color={CLASS_COLOR[first.cls]} />
+            <span className="ph-text"><b>{A.phrase[first.cls]}</b><span>{A.side[first.side]}</span></span>
+            <em>{when(first)}</em>
+          </div>
+          {rest[0] && (
+            <div className="ph-next">
+              <i style={{ background: CLASS_COLOR[rest[0].cls] }} aria-hidden />
+              {A.phrase[rest[0].cls]} · {A.side[rest[0].side]} · {when(rest[0])}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

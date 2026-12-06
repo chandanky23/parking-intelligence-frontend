@@ -3,6 +3,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
 import { Icon } from "@/components/Icon";
 import { LangSwitch } from "@/components/Chrome";
+import { PLACES } from "@/lib/content/places";
 import { ScanActions } from "@/components/ScanActions";
 import { Splash } from "@/components/Splash";
 import { ActiveSpot } from "@/components/ActiveSpot";
@@ -50,6 +51,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           map={{ title: t.home.nearbyTitle, sub: t.home.nearbySub }}
           upload={t.home.upload}
           guide={t.signs.linkTitle}
+          mine={PLACES[l].mine}
         />
         <SavedPlaces lang={l} />
       </div>

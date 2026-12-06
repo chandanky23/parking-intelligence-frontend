@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { fmt, type Locale } from "@/lib/i18n/config";
 import { PLACES } from "@/lib/content/places";
@@ -53,7 +52,6 @@ export function SavedPlaces({ lang }: { lang: Locale }) {
           </div>
         );
       })}
-      <Link href={`/${lang}/places`} className="btn btn--ghost">★ {c.mine}</Link>
       {places.length > 0 && <span className="small" style={{ color: "var(--muted)" }}>{c.note}</span>}
     </>
   );

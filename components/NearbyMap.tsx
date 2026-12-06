@@ -45,7 +45,7 @@ import { voiceCue } from "@/lib/drive/voice";
 import { safeLocal } from "@/lib/client/safe-storage";
 import { PANEL } from "@/lib/content/drive-panel";
 import { clearResume, readResume, saveResume, type Resume } from "@/lib/drive/resume";
-import { merge, parkingAhead, type Ahead } from "@/lib/drive/ahead";
+import { bothSides, merge, parkingAhead, type Ahead } from "@/lib/drive/ahead";
 import { Compass } from "./Compass";
 import { WALK } from "@/lib/content/walk";
 import { EMPTY_PARTS, composeAddress, rankResults, retryWithoutPostcode, splitAddress, type AddressParts } from "@/lib/search/address";
@@ -181,7 +181,13 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const driving = useRef(false);
   // keep the street data and map pieces you looked at on this device, so the map still works with a weak signal (see public/sw.js)
   useEffect(() => { navigator.serviceWorker?.register("/sw.js", { scope: "/" }).catch(() => {}); }, []);
-  useEffect(() => { driving.current = drive.phase !== "idle"; }, [drive.phase]);
+  const wasDriving = useRef(false);
+  useEffect(() => {
+    driving.current = drive.phase !== "idle";
+    // after a drive the card is open again, so a tap anywhere picks a new place (a closed card ignores taps away from streets)
+    if (wasDriving.current && drive.phase === "idle") { openRef.current = true; setDetailsOpen(true); }
+    wasDriving.current = drive.phase !== "idle";
+  }, [drive.phase]);
   const [stats, setStats] = useState<{ n: number; yes: number } | null>(null);
   const [late, setLate] = useState<PromptContext | null>(null);
   const [zoneList, setZoneList] = useState<ZoneRow[]>([]);
@@ -319,7 +325,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         m.addLayer({ id: "bays", type: "symbol", source: "bays", minzoom: 17, layout: { "icon-image": ["concat", "bay-", ["get", "k"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 17, 0.8, 20, 1.1], "icon-allow-overlap": true, "icon-ignore-placement": true } });
         m.addLayer({ id: "bays-hit", type: "circle", source: "bays", minzoom: 17, paint: { "circle-radius": 16, "circle-opacity": 0 } });
         m.addLayer({ id: "machines", type: "circle", source: "machines", minzoom: 16, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 16, 5, 19, 9], "circle-color": "#0f766e", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
-        m.addLayer({ id: "lots", type: "circle", source: "lots", minzoom: 14, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14, 8, 18, 14], "circle-color": "#1d4ed8", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+        m.addLayer({ id: "lots", type: "circle", source: "lots", minzoom: 14, paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 14, 8, 18, 14], "circle-color": dark ? "#434a5a" : "#1d4ed8", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
         m.addLayer({ id: "lots-p", type: "symbol", source: "lots", minzoom: 14, layout: { "text-field": "P", "text-font": ["Noto Sans Bold"], "text-size": ["interpolate", ["linear"], ["zoom"], 14, 11, 18, 17], "text-allow-overlap": true }, paint: { "text-color": "#fff" } });
         m.addLayer({ id: "you-halo", type: "circle", source: "you", paint: { "circle-radius": 22, "circle-color": "#2563eb", "circle-opacity": 0.18 } });
         m.addLayer({ id: "you-dot", type: "circle", source: "you", paint: { "circle-radius": 8, "circle-color": "#2563eb", "circle-stroke-color": "#fff", "circle-stroke-width": 3 } });
@@ -638,7 +644,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     const lines: Line[] = [];
     for (const c of cells) for (const w of c.ways) lines.push(...wayLines.current.get(w, at, profile));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- derived from the street lines held in a ref, which render may not read
-    setParkAhead(merge(parkingAhead(lines, drive.route.coords, you)));
+    setParkAhead(bothSides(merge(parkingAhead(lines, drive.route.coords, you))));
   }, [showHead, at, you, drive.route, cells, profile]);
   useEffect(() => {
     const m = mapRef.current;
@@ -807,7 +813,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         {panel && at && (
           <div className="stack" style={{ gap: 12 }}>
             <div className="row drive-row" style={{ flexWrap: "wrap" }}>
-              <button type="button" className="btn btn--soft drive-btn" onClick={goDrive}><Icon.Route size={16} /> {t.drive}</button>
+              <button type="button" className="btn drive-btn drive-btn--go" onClick={goDrive}><Icon.Route size={16} /> {t.drive}</button>
               <button type="button" className="btn btn--soft drive-btn" aria-pressed={!!savedHere} disabled={!savedHere && places.length >= MAX_PLACES} onClick={toggleSaved}>
                 {savedHere ? "★" : "☆"} {savedHere ? PLACES[lang].saved : places.length >= MAX_PLACES ? PLACES[lang].full : PLACES[lang].save}
               </button>
