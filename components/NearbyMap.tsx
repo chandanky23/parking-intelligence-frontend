@@ -1077,8 +1077,13 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       {navigating && (
         <div className="dp-dock" ref={dockRef}>
           <div className="nav-float">
-            {drive.phase === "active" && speed && (
-              <span className="speed-sign" role="img" aria-label={`${PANEL[lang].speedLimit} ${speed.kmh}`}><b>{speed.kmh}</b>{speed.caption && <small>{speed.caption}</small>}</span>
+            {drive.phase === "active" && (
+              <span className="speed-box">
+                {speed && (
+                  <span className="speed-sign" role="img" aria-label={`${PANEL[lang].speedLimit} ${speed.kmh}`}><b>{speed.kmh}</b>{speed.caption && <small>{speed.caption}</small>}</span>
+                )}
+                <span className="speed-now" data-over={!!speed && drive.kmh !== null && drive.kmh > speed.kmh}><b>{drive.kmh ?? "--"}</b><small>km/h</small></span>
+              </span>
             )}
             {drive.phase === "active" && drive.street && <span className="nav-street">{drive.street}</span>}
             <div className="nav-side">

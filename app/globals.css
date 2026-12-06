@@ -517,3 +517,11 @@ h1, h2, h3, .btn { font-family: var(--font-road), var(--font-geist), sans-serif;
 .endsheet .small { margin: 0; }
 .endsheet-note { width: 100%; resize: none; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--cream); color: var(--ink); font: inherit; font-size: 15px; padding: 10px 12px; }
 .pill--tag { background: var(--cream-2); font-size: 13px; }
+/* limit sign and your own speed, side by side at the bottom-left */
+.nav-float > .speed-box { position: absolute; left: 10px; bottom: 0; display: flex; align-items: center; height: 60px; border-radius: 999px; background: var(--deck); color: #fff; box-shadow: var(--shadow-md); font-family: var(--font-road), sans-serif; padding-right: 4px; }
+.speed-box .speed-sign { position: relative; left: auto; bottom: auto; flex: none; }
+.speed-now { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 58px; padding: 0 10px; line-height: 1; }
+.speed-now b { font-size: 24px; font-weight: 800; }
+.speed-now small { font-size: 11px; opacity: .75; margin-top: 2px; }
+.speed-now[data-over="true"] b { color: #ff6b6b; }
+.speed-box .speed-sign { width: 60px; height: 60px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 6px solid #d92b2b; color: #111; display: grid; place-items: center; box-shadow: none; }
