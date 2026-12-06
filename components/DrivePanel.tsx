@@ -5,6 +5,7 @@ import { NAV, turnText } from "@/lib/content/nav";
 import { fmt, type Locale } from "@/lib/i18n/config";
 import { formatKm, formatMin, type Lane } from "@/lib/drive/route";
 import type { Turn } from "@/lib/drive/nav";
+import type { Ahead } from "@/lib/drive/ahead";
 import { CLASS_COLOR } from "@/lib/osm/style";
 
 const TURN_PATH: Record<string, string> = { right: "M7 21V10a2 2 0 0 1 2-2h9M13 3l5 5-5 5", left: "M17 21V10a2 2 0 0 0-2-2H6M11 3L6 8l5 5", straight: "M12 21V4M6 10l6-6 6 6" };
@@ -74,6 +75,7 @@ export function DrivePanel({ lang, phase, turn, destName, left, arriveAt, rerout
   const P = PANEL[lang];
   const say = turn ? turnText(turn, lang) : null;
   const arrived = phase === "arrived";
+  const next = !arrived && !rerouting && turn?.then ? turnText(turn.then, lang) : null;
   const lanes = !arrived && !rerouting && turn?.lanes && turn.inM < 400 ? turn.lanes : null;
 
   return (
@@ -90,6 +92,7 @@ export function DrivePanel({ lang, phase, turn, destName, left, arriveAt, rerout
           <div className="dp-road">
             {rerouting ? offRouteText : say ? (say.road ? <span className="dp-name" lang="de">{say.road}</span> : say.action) : destName}
           </div>
+          {next && <div className="dp-then"><span>{PANEL[lang].ahead.then}</span><b aria-hidden>{next.arrow}</b>{next.road || next.action}</div>}
         </>
       )}
       <div className="dp-foot">
@@ -105,5 +108,23 @@ export function DrivePanel({ lang, phase, turn, destName, left, arriveAt, rerout
         </div>
       </div>
     </section>
+  );
+}
+
+/** The strip at the top while looking for a space: the nearest parking along the route, how far, and on which side. */
+export function ParkHead({ lang, items }: { lang: Locale; items: Ahead[] }) {
+  const A = PANEL[lang].ahead;
+  return (
+    <div className="ph" role="status" aria-live="polite" data-n={Math.min(items.length, 2)}>
+      {items.length === 0 ? <span className="ph-none">{A.none}</span> : items.slice(0, 2).map((a) => (
+        <span key={a.key} className="ph-item" data-side={a.side}>
+          <i style={{ background: CLASS_COLOR[a.cls] }} aria-hidden />
+          <b>{A[a.cls]}</b>
+          <span className="ph-side" aria-hidden>{a.side === "left" ? "←" : "→"}</span>
+          <span>{A[a.side]}</span>
+          <em>{a.distM < 15 ? A.here : formatKm(a.distM, lang)}</em>
+        </span>
+      ))}
+    </div>
   );
 }

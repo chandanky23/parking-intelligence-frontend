@@ -13,7 +13,7 @@ export function ActiveSpot({ lang, title, until }: { lang: Locale; title: string
   if (spot.leaveBy) q.set("u", spot.leaveBy);
   return (
     <Link href={`/${lang}/spot?${q}`} className="action action--car">
-      <span className="action-ic action-ic--car" aria-hidden>🚗</span>
+      <span className="action-ic action-ic--car" aria-hidden>P</span>
       <span className="grow">
         <b>{title}</b>
         <small>{spot.leaveBy ? fmt(until, { time: smartTime(lang, spot.leaveBy) }) : fmt(WALK[lang].since, { time: smartTime(lang, spot.parkedAt) })}</small>

@@ -40,7 +40,12 @@ import { readPending, clearPending } from "@/lib/drive/pending";
 import { useDrive } from "./useDrive";
 import { formatKm, formatMin, nearGoal } from "@/lib/drive/route";
 import { NAV } from "@/lib/content/nav";
-import { DrivePanel, ParkKey } from "./DrivePanel";
+import { DrivePanel, ParkKey, ParkHead } from "./DrivePanel";
+import { voiceCue } from "@/lib/drive/voice";
+import { safeLocal } from "@/lib/client/safe-storage";
+import { PANEL } from "@/lib/content/drive-panel";
+import { clearResume, readResume, saveResume, type Resume } from "@/lib/drive/resume";
+import { merge, parkingAhead, type Ahead } from "@/lib/drive/ahead";
 import { Compass } from "./Compass";
 import { WALK } from "@/lib/content/walk";
 import { EMPTY_PARTS, composeAddress, rankResults, retryWithoutPostcode, splitAddress, type AddressParts } from "@/lib/search/address";
@@ -466,7 +471,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     if (carRef.current) { carRef.current.setLngLat([spot.lng, spot.lat]); return; }
     const el = document.createElement("div");
     el.className = "car-pin";
-    el.textContent = "🚗";
+    el.textContent = "P";
     carRef.current = new ml.Marker({ element: el }).setLngLat([spot.lng, spot.lat]).addTo(m);
   }, [ready, spot]);
 
@@ -625,6 +630,16 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   // while driving only the route is drawn; parking colours come back for the last stretch, when looking for a space
   const lastStretch = drive.phase === "arrived" || (drive.phase === "active" && nearGoal(drive.left?.m ?? null, you, drive.target));
   const quietMap = navigating && !lastStretch;
+  const showHead = drive.phase === "active" && lastStretch;
+  // parking along the road ahead, from the same lines the map draws
+  const [parkAhead, setParkAhead] = useState<Ahead[]>([]);
+  useEffect(() => {
+    if (!showHead || !at || !you || !drive.route) return; // the strip is only drawn while showHead
+    const lines: Line[] = [];
+    for (const c of cells) for (const w of c.ways) lines.push(...wayLines.current.get(w, at, profile));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- derived from the street lines held in a ref, which render may not read
+    setParkAhead(merge(parkingAhead(lines, drive.route.coords, you)));
+  }, [showHead, at, you, drive.route, cells, profile]);
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !ready) return;
@@ -651,7 +666,37 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     watch.observe(dock);
     return () => { watch.disconnect(); host.style.removeProperty("--dock-h"); };
   }, [navigating]);
+  // a drive ended by hand before arriving can be picked up again for half an hour
+  const [resume, setResume] = useState<Resume | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the phone's storage, which render may not
+    if (drive.phase === "idle") setResume(readResume());
+  }, [drive.phase]);
+  // spoken turns, off until the driver switches them on
+  const [voice, setVoice] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the phone's storage, which render may not
+    setVoice(safeLocal.getItem("di.voice") === "1");
+  }, []);
+  const said = useRef(new Set<string>());
+  useEffect(() => {
+    if (drive.phase !== "active") { said.current.clear(); return; }
+    if (!voice || drive.rerouting || typeof speechSynthesis === "undefined") return;
+    const text = voiceCue(drive.turn, said.current, lang);
+    if (!text) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang === "de" ? "de-DE" : "en-GB";
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }, [voice, drive.phase, drive.turn, drive.rerouting, lang]);
+  const toggleVoice = () => {
+    const on = !voice;
+    setVoice(on);
+    safeLocal.setItem("di.voice", on ? "1" : "0");
+    if (!on && typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  };
   const endDrive = () => {
+    if (drive.phase === "active" && !lastStretch && drive.target) saveResume(drive.target); else clearResume();
     // ending near the destination usually means parking: show the rules of the street you are on
     const parking = lastStretch && you;
     drive.end("button");
@@ -660,7 +705,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   const arriveAt = now && drive.left ? new Date(now.getTime() + drive.left.s * 1000).toLocaleTimeString(lang === "de" ? "de-DE" : "en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" }) : "";
 
   return (
-    <div className="mapview" data-parts={showParts} data-nav={navigating}>
+    <div className="mapview" data-parts={showParts} data-nav={navigating} data-head={showHead}>
       <div ref={box} className="map-canvas" aria-label={t.title} />
 
       <div className="map-top">
@@ -708,12 +753,15 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
         <div className="map-chips" role="group" aria-label={t.when[0]}>
           {spot && (
             <button className="pill pill--car" onClick={() => mapRef.current?.flyTo({ center: [spot.lng, spot.lat], zoom: Math.max(mapRef.current.getZoom(), 17) })}>
-              🚗 {t.myCar}
+              <b className="pmark" aria-hidden>P</b> {t.myCar}
             </button>
           )}
           <button className="pill pill--bays" aria-pressed={showBays} onClick={() => setShowBays((v) => !v)}>
             <BaySymbol kind="d" size={14} /> {t.baysChip}
           </button>
+          {resume && drive.phase === "idle" && (
+            <button className="pill pill--car" onClick={() => { clearResume(); void drive.preview(resume); }}>↩ {fmt(t.driveResume, { name: resume.name })}</button>
+          )}
           {t.when.map((label, i) => (
             <button key={label} className="pill" aria-pressed={whenIdx === i} onClick={() => { setWhenIdx(i); track("map_time_changed", { option: i }); }}>{label}</button>
           ))}
@@ -959,10 +1007,14 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
           )}
         </div>
       )}
+      {showHead && <ParkHead lang={lang} items={parkAhead} />}
       {navigating && (
         <div className="dp-dock" ref={dockRef}>
           <div className="nav-float">
             {drive.phase === "active" && drive.street && <span className="nav-street">{drive.street}</span>}
+            {drive.phase === "active" && typeof speechSynthesis !== "undefined" && (
+              <button className="btn nav-recentre" aria-pressed={voice} onClick={toggleVoice}>{voice ? "🔊" : "🔇"} {voice ? PANEL[lang].voiceOn : PANEL[lang].voiceOff}</button>
+            )}
             {!drive.following && drive.phase === "active" && <button className="btn nav-recentre" onClick={drive.recentre}>{NAV[lang].recentre}</button>}
           </div>
           {lastStretch && <ParkKey lang={lang} />}

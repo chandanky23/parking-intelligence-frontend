@@ -19,7 +19,7 @@ export function StaticSpot({ lat, lng, label, onOpen }: { lat: number; lng: numb
       map = new ml.Map({ container: box.current, style: dark ? STYLE_DARK : STYLE_LIGHT, center: [lng, lat], zoom: 16, interactive: false, attributionControl: false, pixelRatio: Math.min(window.devicePixelRatio || 1, 2) });
       const el = document.createElement("div");
       el.className = "car-pin";
-      el.textContent = "🚗";
+      el.textContent = "P";
       new ml.Marker({ element: el }).setLngLat([lng, lat]).addTo(map);
       map.on("load", () => { if (dark && map) liftDarkBase(map); });
     })();

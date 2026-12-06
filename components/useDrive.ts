@@ -205,7 +205,7 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
 
   const reroute = useCallback(async (from: { lat: number; lng: number }) => {
     const to = targetRef.current;
-    if (!to || Date.now() - lastReroute.current < 15_000) return;
+    if (!to || Date.now() - lastReroute.current < 8_000) return;
     lastReroute.current = Date.now();
     setRerouting(true);
     const r = await fetchRoute(from, to);
@@ -234,8 +234,8 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
         if (r && phaseRef.current === "active") {
           const pr = progress(r, at.lat, at.lng);
           setLeft({ m: pr.remainingM, s: pr.remainingS });
-          offCount.current = pr.off > 60 ? offCount.current + 1 : 0;
-          if (offCount.current >= 3) { offCount.current = 0; void reroute(at); }
+          offCount.current = pr.off > 40 ? offCount.current + 1 : 0;
+          if (offCount.current >= 2) { offCount.current = 0; void reroute(at); }
         }
         for (const ev of arrival.current?.push({ ...at, t: Date.now(), acc: p.coords.accuracy, speed: p.coords.speed }) ?? []) {
           const to2 = targetRef.current;

@@ -171,6 +171,7 @@ const de = {
     driveNeedLoc: "Dafür brauchen wir deinen Standort.",
     driveNoTraffic: "Ohne Live-Verkehr",
     driveStart: "Los",
+    driveResume: "Weiter nach {name}",
     driveEnd: "Beenden",
     driveTo: "Fahrt nach {s}",
     driveLeft: "{d} · {t}",

@@ -173,6 +173,7 @@ const en: Dict = {
     driveNeedLoc: "We need your location for this.",
     driveNoTraffic: "No live traffic",
     driveStart: "Start",
+    driveResume: "Continue to {name}",
     driveEnd: "End",
     driveTo: "Driving to {s}",
     driveLeft: "{d} · {t}",
