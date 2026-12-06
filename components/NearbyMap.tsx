@@ -1040,10 +1040,12 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
               <span className="speed-sign" role="img" aria-label={`${PANEL[lang].speedLimit} ${speed.kmh}`}><b>{speed.kmh}</b>{speed.caption && <small>{speed.caption}</small>}</span>
             )}
             {drive.phase === "active" && drive.street && <span className="nav-street">{drive.street}</span>}
-            {drive.phase === "active" && typeof speechSynthesis !== "undefined" && (
-              <button className="btn nav-recentre" aria-pressed={voice} onClick={toggleVoice}>{voice ? "🔊" : "🔇"} {voice ? PANEL[lang].voiceOn : PANEL[lang].voiceOff}</button>
-            )}
-            {!drive.following && drive.phase === "active" && <button className="btn nav-recentre" onClick={drive.recentre}>{NAV[lang].recentre}</button>}
+            <div className="nav-side">
+              {!drive.following && drive.phase === "active" && <button className="btn nav-chip" onClick={drive.recentre}>{NAV[lang].recentre}</button>}
+              {drive.phase === "active" && typeof speechSynthesis !== "undefined" && (
+                <button className="btn nav-chip" aria-pressed={voice} onClick={toggleVoice}>{voice ? "🔊" : "🔇"} {voice ? PANEL[lang].voiceOn : PANEL[lang].voiceOff}</button>
+              )}
+            </div>
           </div>
           {lastStretch && <ParkKey lang={lang} />}
           <DrivePanel
