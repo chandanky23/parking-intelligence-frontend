@@ -412,8 +412,9 @@ a.pill { text-decoration: none; color: inherit; }
 .dp-road > .dp-name { hyphens: auto; }
 .dp-road > span:not(.dp-name) { display: block; font-size: 14px; font-weight: 400; margin-top: 2px; }
 .dp-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
-.dp-eta { min-width: 0; font-size: 14px; line-height: 1.25; }
+.dp-eta { min-width: 0; font-size: 17px; font-weight: 600; line-height: 1.25; }
 .dp-eta span { display: block; }
+.dp-eta span + span { font-size: 13px; font-weight: 400; opacity: .8; }
 .dp-psign { width: 40px; height: 40px; display: grid; place-items: center; border: 3px solid var(--lime); border-radius: 8px; color: var(--lime); font-size: 24px; font-weight: 700; }
 /* lanes take the free space to the right of the distance */
 .dp-lanes { display: flex; gap: 4px; margin-left: auto; }
