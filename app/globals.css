@@ -9,8 +9,8 @@
   --ink-2: #232637;
   --muted: #535a6e;
   --muted-2: #8b91a3;
-  --accent: #1d3fbb;
-  --accent-soft: #e1e8fb;
+  --accent: #2a3350;
+  --accent-soft: #e6e8ee;
   --ok: #0f8c4a;
   --ok-soft: #dff1e6;
   --warn: #b86e08;
@@ -45,7 +45,7 @@
   --paper: #1c1d21; --paper-2: #25262b; --paper-a: rgba(28, 29, 33, 0.96);
   --cream: #0e0f11; --cream-2: #202126; --line: #2e3037; --line-strong: #494c57;
   --ink: #f2f3f5; --ink-2: #dadce1; --muted: #a4a8b4; --muted-2: #787d8a;
-  --accent: #9db3ff; --accent-soft: #262b3d;
+  --accent: #d6f53b; --accent-soft: #2a2e1a;
   --ok: #3ccf7f; --ok-soft: #12301f; --ok-ink: #8fe3b4;
   --warn: #f0a63a; --warn-soft: #352610; --warn-ink: #f6c985;
   --bad: #ff6b5e; --bad-soft: #3a1714; --bad-ink: #ffb0a8;
@@ -273,7 +273,7 @@ html { background: var(--cream); }
 .park-btn { all: unset; cursor: pointer; flex: none; height: 34px; padding: 0 14px; box-sizing: border-box; border-radius: 999px; background: var(--deck); color: #fff; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .park-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pill--car { background: var(--paper); }
-.car-pin { width: 38px; height: 38px; box-sizing: border-box; border-radius: 9px; background: var(--deck); color: #fff; border: 3px solid #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); display: grid; place-items: center; font-family: var(--font-road), sans-serif; font-weight: 700; font-size: 21px; }
+.car-pin { width: 38px; height: 38px; box-sizing: border-box; border-radius: 9px; background: var(--deck); color: var(--lime); border: 3px solid #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); display: grid; place-items: center; font-family: var(--font-road), sans-serif; font-weight: 700; font-size: 21px; }
 
 /* ── address search ── */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -399,14 +399,14 @@ html { background: var(--cream); }
 a.pill { text-decoration: none; color: inherit; }
 
 /* driving screen: parking-sign blue, lime only for "go this way" */
-:root { --deck: #1d3fbb; --lime: #d6f53b; --panel-ink: #0c1a52; --mark: #1d3fbb; }
-:root[data-theme="dark"] { --deck: #172c78; }
+:root { --deck: #171922; --lime: #d6f53b; }
+:root[data-theme="dark"] { --deck: #14151b; }
 /* a footer: full width, flush with the bottom edge */
 .dp-dock { position: absolute; left: 0; right: 0; bottom: 0; max-width: 520px; margin: 0 auto; z-index: 6; font-family: var(--font-road), var(--font-geist), sans-serif; }
-.dp { background: var(--lime); color: var(--panel-ink); display: flex; flex-direction: column; gap: 6px; border-radius: 14px 14px 0 0; padding: 10px 12px calc(var(--safe-b) + 8px); box-shadow: var(--shadow-lg); }
+.dp { background: var(--deck); color: #fff; display: flex; flex-direction: column; gap: 6px; border-top: 3px solid var(--lime); border-radius: 14px 14px 0 0; padding: 10px 12px calc(var(--safe-b) + 8px); box-shadow: var(--shadow-lg); }
 .dp-turn { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.dp-turn svg { width: 44px; height: 44px; color: var(--mark); }
-.dp-glyph { font-size: 40px; line-height: 1; color: var(--mark); }
+.dp-turn svg { width: 44px; height: 44px; color: var(--lime); }
+.dp-glyph { font-size: 40px; line-height: 1; color: var(--lime); }
 .dp-turn b { font-size: 42px; line-height: 1; white-space: nowrap; }
 .dp-road { font-size: 21px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; }
 .dp-road > .dp-name { hyphens: auto; }
@@ -414,15 +414,15 @@ a.pill { text-decoration: none; color: inherit; }
 .dp-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
 .dp-eta { min-width: 0; font-size: 14px; line-height: 1.25; }
 .dp-eta span { display: block; }
-.dp-psign { width: 40px; height: 40px; display: grid; place-items: center; border: 3px solid var(--mark); border-radius: 8px; color: var(--mark); font-size: 24px; font-weight: 700; }
+.dp-psign { width: 40px; height: 40px; display: grid; place-items: center; border: 3px solid var(--lime); border-radius: 8px; color: var(--lime); font-size: 24px; font-weight: 700; }
 /* lanes take the free space to the right of the distance */
 .dp-lanes { display: flex; gap: 4px; margin-left: auto; }
-.dp-lanes i { width: 34px; height: 44px; display: grid; place-items: center; border-radius: 6px; border: 2px solid rgba(12, 26, 82, 0.35); box-sizing: border-box; color: rgba(12, 26, 82, 0.5); }
-.dp-lanes i[data-valid="true"] { background: var(--mark); border-color: var(--mark); color: #fff; }
+.dp-lanes i { width: 34px; height: 44px; display: grid; place-items: center; border-radius: 6px; border: 2px solid rgba(255, 255, 255, 0.4); box-sizing: border-box; color: rgba(255, 255, 255, 0.55); }
+.dp-lanes i[data-valid="true"] { background: var(--lime); border-color: var(--lime); color: #11131a; }
 .dp .dp-turn .dp-lanes svg { width: 28px; height: 28px; color: inherit; }
 .dp-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; flex: none; }
-.dp-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 4px 16px; border: 2px solid var(--panel-ink); border-radius: 6px; background: transparent; color: var(--panel-ink); font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; }
-.dp-btn--solid { background: var(--panel-ink); color: var(--lime); }
+.dp-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 4px 16px; border: 2px solid #fff; border-radius: 999px; background: transparent; color: #fff; font: inherit; font-size: 15px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.dp-btn--solid { background: var(--lime); border-color: var(--lime); color: #11131a; }
 .dp-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; margin: 0 8px 6px; padding: 6px 10px; border-radius: 10px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow-md); font-size: 12.5px; font-weight: 600; }
 .dp-key span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .dp-key i { width: 14px; height: 6px; border-radius: 3px; }
@@ -432,30 +432,30 @@ a.pill { text-decoration: none; color: inherit; }
 .mapview[data-nav="true"] .maplibregl-ctrl-bottom-right, .mapview[data-nav="true"] .maplibregl-ctrl-bottom-left { bottom: var(--dock-h, 0px); }
 /* walking back to the car: the same blue footer, lettering and buttons as driving */
 .walk-bar, .walk-full .dp { font-family: var(--font-road), var(--font-geist), sans-serif; }
-.walk-bar { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 12px calc(var(--safe-b) + 8px); background: var(--lime); color: var(--panel-ink); border-radius: 14px 14px 0 0; text-align: center; }
+.walk-bar { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 12px calc(var(--safe-b) + 8px); background: var(--deck); color: #fff; border-top: 3px solid var(--lime); border-radius: 14px 14px 0 0; text-align: center; }
 .walk-bar strong { font-size: 24px; line-height: 1.2; }
 .walk-bar .dp-btn { gap: 8px; min-height: 48px; font-size: 17px; }
 .walk-bar .dp-btn:disabled { opacity: 0.5; }
 .walk-note { font-size: 12px; opacity: 0.85; }
-.walk-modes { align-self: center; display: flex; gap: 4px; padding: 3px; border: 2px solid var(--panel-ink); border-radius: 8px; }
-.walk-modes button { border: 0; border-radius: 5px; padding: 8px 20px; background: transparent; color: var(--panel-ink); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-.walk-modes [aria-current="true"] { background: var(--panel-ink); color: var(--lime); }
+.walk-modes { align-self: center; display: flex; gap: 4px; padding: 3px; border: 2px solid #fff; border-radius: 999px; }
+.walk-modes button { border: 0; border-radius: 5px; padding: 8px 20px; background: transparent; color: #fff; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.walk-modes [aria-current="true"] { background: var(--lime); color: #11131a; }
 .walk-full .dp { border-radius: 0; }
 .walk-close svg { width: 24px; height: 24px; flex: none; }
 .walk-close { padding: 0; }
 /* the parked car: a parking sign where the walk ends */
-.dp-pin { width: 34px; height: 34px; box-sizing: border-box; display: grid; place-items: center; border-radius: 8px; background: var(--deck); color: #fff; border: 3px solid #fff; font-family: var(--font-road), sans-serif; font-weight: 700; font-size: 19px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); z-index: 2; }
+.dp-pin { width: 34px; height: 34px; box-sizing: border-box; display: grid; place-items: center; border-radius: 8px; background: var(--deck); color: var(--lime); border: 3px solid #fff; font-family: var(--font-road), sans-serif; font-weight: 700; font-size: 19px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); z-index: 2; }
 
 /* parking strip at the top while looking for a space */
-.ph { position: absolute; top: 0; left: 0; right: 0; z-index: 6; display: flex; gap: 6px 16px; justify-content: center; flex-wrap: wrap; align-items: center; padding: calc(var(--safe-t) + 8px) 12px 8px; background: var(--lime); color: var(--panel-ink); box-shadow: var(--shadow-lg); font-family: var(--font-road), var(--font-geist), sans-serif; font-size: 15px; font-weight: 600; }
+.ph { position: absolute; top: 0; left: 0; right: 0; z-index: 6; display: flex; gap: 6px 16px; justify-content: center; flex-wrap: wrap; align-items: center; padding: calc(var(--safe-t) + 8px) 12px 8px; background: var(--deck); color: #fff; border-bottom: 3px solid var(--lime); box-shadow: var(--shadow-lg); font-family: var(--font-road), var(--font-geist), sans-serif; font-size: 15px; font-weight: 600; }
 .mapview[data-head="true"] .compass { top: calc(var(--safe-t) + 116px); }
 .dp-then { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; opacity: .9; }
 .dp-then span { font-weight: 400; opacity: .8; }
-.dp-then b { font-size: 18px; color: var(--mark); }
+.dp-then b { font-size: 18px; color: var(--lime); }
 
 /* one look across the app: road lettering for headings */
 h1, h2, h3, .btn { font-family: var(--font-road), var(--font-geist), sans-serif; }
-.pmark { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: var(--deck); color: #fff; font-size: 12px; font-weight: 800; font-family: var(--font-road), sans-serif; }
+.pmark { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: var(--deck); color: var(--lime); font-size: 12px; font-weight: 800; font-family: var(--font-road), sans-serif; }
 .action-ic--car { font-family: var(--font-road), sans-serif; font-weight: 800; }
 .drive-btn--go { background: var(--deck); color: #fff; border: 2px solid #fff; font-weight: 800; font-size: 16px; min-height: 46px; padding: 8px 20px; box-shadow: 0 0 0 2px var(--deck), var(--shadow-md); }
 .drive-btn--go svg { color: var(--lime); }
@@ -465,7 +465,6 @@ h1, h2, h3, .btn { font-family: var(--font-road), var(--font-geist), sans-serif;
 :root[data-theme="dark"] .drive-btn--go svg { color: #11131a; }
 :root[data-theme="dark"] .action--primary .action-ic { background: rgba(0, 0, 0, 0.14); }
 :root[data-theme="dark"] .wordmark .mark, :root[data-theme="dark"] .splash-mark { background: var(--lime); color: #11131a; }
-:root[data-theme="dark"] .pmark, :root[data-theme="dark"] .car-pin { background: #434a5a; }
 /* parking strip: icon, words, distance */
 .ph { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; padding: calc(var(--safe-t) + 8px) 14px 8px; }
 .ph-main { display: flex; align-items: center; gap: 12px; }
@@ -473,9 +472,9 @@ h1, h2, h3, .btn { font-family: var(--font-road), var(--font-geist), sans-serif;
 .ph-text { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.15; }
 .ph-text b { font-size: 18px; font-weight: 800; }
 .ph-text span { font-size: 14px; font-weight: 500; opacity: .9; }
-.ph-main em { font-style: normal; font-weight: 800; font-size: 26px; color: var(--mark); white-space: nowrap; }
-.ph-next { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; opacity: .9; border-top: 1px solid rgba(12, 26, 82, 0.25); padding-top: 5px; }
-.ph-next i { width: 16px; height: 7px; border-radius: 4px; box-shadow: 0 0 0 1.5px var(--panel-ink); flex: none; }
+.ph-main em { font-style: normal; font-weight: 800; font-size: 26px; color: var(--lime); white-space: nowrap; }
+.ph-next { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; opacity: .9; border-top: 1px solid rgba(255, 255, 255, 0.2); padding-top: 5px; }
+.ph-next i { width: 16px; height: 7px; border-radius: 4px; box-shadow: 0 0 0 1.5px #fff; flex: none; }
 .ph-none { font-size: 15px; font-weight: 600; }
 .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 72px; padding: 10px 6px; border-radius: 16px; background: transparent; border: 1px solid var(--line-strong); color: var(--ink); text-decoration: none; font-size: 13.5px; font-weight: 600; text-align: center; cursor: pointer; }
@@ -488,3 +487,12 @@ h1, h2, h3, .btn { font-family: var(--font-road), var(--font-geist), sans-serif;
 .speed-sign b { font-size: 26px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
 .speed-sign small { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 4px; padding: 1px 6px; border-radius: 6px; background: #fff; color: #111; font-size: 10.5px; font-weight: 700; white-space: nowrap; box-shadow: var(--shadow-sm); }
 .drive-btn--go { border-radius: 999px; gap: 8px; }
+
+/* one rule for the camera screen: it is always dark, so its main button is lime in both themes */
+.cam .btn--primary { background: var(--lime); color: #11131a; border-color: var(--lime); box-shadow: none; }
+/* light mode: main buttons are charcoal with a lime mark; dark mode keeps lime fill (above) */
+.action--primary .action-ic { color: var(--lime); }
+.action-ic--map { background: var(--cream-2); color: var(--ink); }
+.drive-btn--go svg { color: var(--lime); }
+:root[data-theme="dark"] .action--primary .action-ic, :root[data-theme="dark"] .action-ic--map { color: inherit; }
+:root[data-theme="dark"] .action-ic--map { color: var(--ink); }

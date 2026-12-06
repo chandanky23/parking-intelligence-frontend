@@ -199,7 +199,7 @@ export function Scanner({ lang, t }: Props) {
                 <Icon.Rotate size={18} /> {t.scan.rotate}
               </button>
             </div>
-            <button className="btn btn--primary" style={{ background: "#fff", color: "var(--ink)" }} onClick={analyze}>
+            <button className="btn btn--primary" onClick={analyze}>
               <Icon.Sparkle size={16} /> {t.scan.analyze}
             </button>
           </div>
@@ -222,7 +222,7 @@ export function Scanner({ lang, t }: Props) {
             <div className="row" style={{ gap: 10 }}>
               <button className="btn btn--soft btn--light grow" onClick={retake}>{t.scan.retake}</button>
               {error !== "rate_limited" && error !== "capacity" && (
-                <button className="btn btn--primary grow" style={{ background: "#fff", color: "var(--ink)", width: "auto" }} onClick={analyze}>
+                <button className="btn btn--primary grow" style={{ width: "auto" }} onClick={analyze}>
                   {t.errors.retry}
                 </button>
               )}
