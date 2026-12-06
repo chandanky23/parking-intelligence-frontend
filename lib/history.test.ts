@@ -17,3 +17,17 @@ describe("parking history", () => {
     expect(parkedMinutes(endVisit(once, "a", "2026-12-05T11:30:00.000Z")[0])).toBe(90);
   });
 });
+
+import { cleanTags, tagVisit } from "./history";
+describe("tags", () => {
+  const base = { id: "a", lat: 1, lng: 2, parkedAt: "2026-12-01T10:00:00Z", endedAt: null, street: null, zone: null };
+  it("keeps known tags once and never both easy and hard", () => {
+    expect(cleanTags(["easy", "hard", "ticket", "ticket", "bogus"])).toEqual(["easy", "ticket"]);
+  });
+  it("stores tags and a trimmed, capped note, and clears them again", () => {
+    const l = tagVisit([base], "a", ["sign"], `  ${"x".repeat(200)}  `);
+    expect(l[0].tags).toEqual(["sign"]);
+    expect(l[0].note).toHaveLength(140);
+    expect(tagVisit(l, "a", [], "   ")[0]).toEqual(base);
+  });
+});

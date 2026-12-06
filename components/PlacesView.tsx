@@ -102,6 +102,12 @@ export function PlacesView({ lang }: { lang: Locale }) {
                   <button type="button" className="btn btn--icon" aria-pressed={!!fav} aria-label={`${c.save}: ${v.street ?? c.unnamed}`} disabled={!fav && places.length >= MAX_PLACES} onClick={() => toggle(v)}>{fav ? "★" : "☆"}</button>
                   <button type="button" className="btn btn--icon" aria-label={`${c.remove}: ${when(v.parkedAt)}`} onClick={() => historyStore.write(history.filter((x) => x.id !== v.id))}><Icon.Close size={14} /></button>
                 </div>
+                {(v.tags?.length || v.note) && (
+                  <div className="chips">
+                    {v.tags?.map((tg) => <span key={tg} className="pill pill--tag">{c.tag[tg]}</span>)}
+                    {v.note && <span className="small" style={{ flexBasis: "100%" }}>“{v.note}”</span>}
+                  </div>
+                )}
                 <div className="chips">{links(v.lat, v.lng)}</div>
               </section>
             );

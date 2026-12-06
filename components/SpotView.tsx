@@ -6,7 +6,9 @@ import type { Dict } from "@/lib/i18n/de";
 import { fmt, smartTime, type Locale } from "@/lib/i18n/config";
 import { googleMapsUrl } from "@/lib/client/geo";
 import { spotStore } from "@/lib/client/store";
-import { recordEnd } from "@/lib/client/history";
+import { historyStore, recordEnd } from "@/lib/client/history";
+import { tagVisit, type Tag } from "@/lib/history";
+import { EndSheet } from "./EndSheet";
 import { cancelReminders } from "@/lib/client/api";
 import { Icon } from "./Icon";
 import { duration } from "./VerdictCard";
@@ -27,6 +29,7 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
   const [now, setNow] = useState(() => new Date());
   const mine = spotStore.use();
   const [walking, setWalking] = useState(false);
+  const [ending, setEnding] = useState(false);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 15_000);
@@ -37,6 +40,12 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
     return <p className="lead center">{t.invalid}</p>;
   }
 
+  const finish = (id: string, tags?: Tag[], note = "") => {
+    void cancelReminders(id);
+    if (tags) historyStore.write(tagVisit(historyStore.read(), id, tags, note));
+    recordEnd(id);
+    spotStore.write(null);
+  };
   const openWalk = () => { setWalking(true); track("walk_back_started", {}); };
   const left = until ? Math.round((new Date(until).getTime() - now.getTime()) / 60000) : null;
   const isMine = mine && Math.abs(mine.lat - lat) < 1e-5 && Math.abs(mine.lng - lng) < 1e-5;
@@ -68,11 +77,14 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
         <Icon.Pin size={18} /> Google Maps
       </a>
       {isMine && <ProofPanel lang={lang} kinds={PROOF_KINDS} spotId={mine?.id} />}
-      {isMine && (
-        <button className="btn btn--text" onClick={() => {
-          if (mine) { void cancelReminders(mine.id); recordEnd(mine.id); }
-          spotStore.write(null);
-        }}>{t.end}</button>
+      {isMine && <button className="btn btn--text" onClick={() => setEnding(true)}>{t.end}</button>}
+      {isMine && ending && mine && (
+        <EndSheet
+          lang={lang}
+          onCancel={() => setEnding(false)}
+          onSkip={() => finish(mine.id)}
+          onDone={(tags, note) => finish(mine.id, tags, note)}
+        />
       )}
       <Link href={`/${lang}`} className="btn btn--text">{home}</Link>
     </div>

@@ -7,6 +7,9 @@ export interface PlacesText {
   export: string; clear: string; clearAsk: string;
   /** map filter chips */
   mapFav: string; mapRecent: string; mapOnly: string; mapOnlyHint: string;
+  /** ending a parking */
+  endTitle: string; endSub: string; notePh: string; done: string; skip: string;
+  tag: Record<"easy" | "hard" | "sign" | "machine" | "ticket", string>;
 }
 
 export const PLACES: Record<Locale, PlacesText> = {
@@ -23,6 +26,8 @@ export const PLACES: Record<Locale, PlacesText> = {
     showMap: "Auf der Karte", walk: "Hinlaufen", rename: "Umbenennen", renameAsk: "Name für diesen Ort", parkedFor: "{d} geparkt", zone: "Zone {z}", unnamed: "Parkplatz",
     export: "Exportieren (JSON)", clear: "Verlauf löschen", clearAsk: "Den ganzen Verlauf auf diesem Gerät löschen?",
     mapFav: "Favoriten", mapRecent: "Zuletzt", mapOnly: "Nur meine", mapOnlyHint: "Blendet alles andere auf der Karte aus",
+    endTitle: "Wie war dieser Platz?", endSub: "Ein Tipp genügt, alles ist freiwillig und bleibt auf deinem Handy.", notePh: "Private Notiz (nur für dich)", done: "Speichern und beenden", skip: "Überspringen und beenden",
+    tag: { easy: "Leicht einen Platz gefunden", hard: "Schwer einen Platz gefunden", sign: "Schild weicht von der Karte ab", machine: "Automat defekt", ticket: "Strafzettel bekommen" },
   },
   en: {
     save: "Favourite", saved: "Favourite", full: "20 favourites at most",
@@ -37,5 +42,7 @@ export const PLACES: Record<Locale, PlacesText> = {
     showMap: "On the map", walk: "Walk there", rename: "Rename", renameAsk: "Name for this place", parkedFor: "parked {d}", zone: "Zone {z}", unnamed: "Parking spot",
     export: "Export (JSON)", clear: "Clear history", clearAsk: "Delete the whole history on this device?",
     mapFav: "Favourites", mapRecent: "Recent", mapOnly: "Only mine", mapOnlyHint: "Hides everything else on the map",
+    endTitle: "How was this spot?", endSub: "One tap is enough. Everything is optional and stays on your phone.", notePh: "Private note (only you see it)", done: "Save and end", skip: "Skip and end",
+    tag: { easy: "Easy to find a space", hard: "Hard to find a space", sign: "Sign differs from the map", machine: "Machine broken", ticket: "Got a ticket" },
   },
 };
