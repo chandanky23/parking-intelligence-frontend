@@ -27,7 +27,7 @@ const apart = (a: number, b: number) => { const d = Math.abs(((a - b + 540) % 36
  * The street within `reach` metres that runs the way we are going (`course` degrees), nearest first.
  * Crossing streets are ignored by their direction, so a junction does not flash the side street's limit.
  */
-export function roadAt(ways: SpeedRec[], lat: number, lng: number, course: number | null, reach = 20): SpeedRec | null {
+export function roadAt(ways: SpeedRec[], lat: number, lng: number, course: number | null, reach = 28): SpeedRec | null {
   const k = 111_320, c = Math.cos(lat * (Math.PI / 180));
   let best: SpeedRec | null = null, bestD = reach;
   for (const w of ways) {
@@ -38,15 +38,20 @@ export function roadAt(ways: SpeedRec[], lat: number, lng: number, course: numbe
       const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
       const d = Math.hypot(ax + t * dx, ay + t * dy);
       if (d >= bestD) continue;
-      if (course !== null && apart(bearing([p[i][1], p[i][0]], [p[i + 1][1], p[i + 1][0]]), course) > 30) continue;
+      if (course !== null && apart(bearing([p[i][1], p[i][0]], [p[i + 1][1], p[i + 1][0]]), course) > 40) continue;
       best = w; bestD = d;
     }
   }
   return best;
 }
 
+/** Along the way we are going, else (a bend, a wide road drawn as two lanes) the nearest street within 12 m whatever its direction. */
+function pick(ways: SpeedRec[], lat: number, lng: number, course: number | null): SpeedRec | null {
+  return roadAt(ways, lat, lng, course) ?? (course !== null ? roadAt(ways, lat, lng, null, 12) : null);
+}
+
 export function limitHere(ways: SpeedRec[], lat: number, lng: number, course: number | null, at: Date): { limit: Limit; rec: SpeedRec } | null {
-  const rec = roadAt(ways, lat, lng, course);
+  const rec = pick(ways, lat, lng, course);
   const limit = rec ? limitAt(rec, at) : null;
   return rec && limit ? { limit, rec } : null;
 }

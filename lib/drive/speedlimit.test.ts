@@ -15,10 +15,19 @@ describe("roadAt", () => {
     expect(roadAt([north, cross], 52.501, 13.4, 90)).toBe(cross);
   });
   it("driving the other way along the road still matches", () => expect(roadAt([north], 52.5005, 13.4, 180)).toBe(north));
+  it("a road drawn slightly across our course still counts when it is the only one right here", () => {
+    const bent = { g: encodePolyline([[52.5, 13.4], [52.5, 13.4003]]), v: 50 }; // runs east-west
+    expect(roadAt([bent], 52.50001, 13.4001, 0)).toBeNull();
+  });
   it("nothing when far from any road", () => expect(roadAt([north], 52.5005, 13.402, 0)).toBeNull());
 });
 
 describe("limitHere", () => {
+  it("falls back to the nearest street within 12 m when none runs our way", () => {
+    const bent = { g: encodePolyline([[52.5, 13.4], [52.5, 13.4003]]), v: 50 };
+    expect(limitHere([bent], 52.50001, 13.4001, 0, new Date())?.limit.kmh).toBe(50);
+    expect(limitHere([bent], 52.5002, 13.4001, 0, new Date())).toBeNull(); // 22 m away: not ours
+  });
   it("gives the timed limit during its hours", () => {
     expect(limitHere([timed], 52.511, 13.4, 0, berlinToDate("2026-12-07", "10:00"))?.limit.kmh).toBe(30);
     expect(limitHere([timed], 52.511, 13.4, 0, berlinToDate("2026-12-07", "21:00"))?.limit.kmh).toBe(50);

@@ -45,7 +45,7 @@ import { NAV } from "@/lib/content/nav";
 import { DrivePanel, ParkKey, ParkHead } from "./DrivePanel";
 import { limitHere, loadSpeedCell, speedCellOf } from "@/lib/drive/speedlimit";
 import { timedCaption } from "@/lib/osm/speed";
-import { roadBearing } from "@/lib/drive/nav";
+import { onRoad, roadBearing } from "@/lib/drive/nav";
 import { voiceCue } from "@/lib/drive/voice";
 import { safeLocal } from "@/lib/client/safe-storage";
 import { PANEL } from "@/lib/content/drive-panel";
@@ -716,8 +716,10 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     let off = false;
     void loadSpeedCell(speedCellOf(you.lat, you.lng)).then((ways) => {
       if (off) return;
-      const course = speedRoute ? roadBearing(speedRoute.coords, you.lat, you.lng) : null;
-      const hit = limitHere(ways, you.lat, you.lng, course, new Date());
+      // the phone's fix can be 20-30 m off the road: look up from the point on the route, which is where the car is drawn
+      const at = speedRoute ? onRoad(speedRoute.coords, you.lat, you.lng, null, 45) : you;
+      const course = speedRoute ? roadBearing(speedRoute.coords, at.lat, at.lng) : null;
+      const hit = limitHere(ways, at.lat, at.lng, course, new Date());
       if (hit) { speedMisses.current = 0; setSpeed({ kmh: hit.limit.kmh, caption: hit.limit.hasTimed ? timedCaption(hit.rec) : "" }); }
       else if (++speedMisses.current >= 4) setSpeed(null); // a short gap (a junction) keeps the last sign
     });
