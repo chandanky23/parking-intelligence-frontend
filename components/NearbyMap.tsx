@@ -41,6 +41,9 @@ import { useDrive } from "./useDrive";
 import { formatKm, formatMin, nearGoal } from "@/lib/drive/route";
 import { NAV } from "@/lib/content/nav";
 import { DrivePanel, ParkKey, ParkHead } from "./DrivePanel";
+import { limitHere, loadSpeedCell, speedCellOf } from "@/lib/drive/speedlimit";
+import { timedCaption } from "@/lib/osm/speed";
+import { roadBearing } from "@/lib/drive/nav";
 import { voiceCue } from "@/lib/drive/voice";
 import { safeLocal } from "@/lib/client/safe-storage";
 import { PANEL } from "@/lib/content/drive-panel";
@@ -678,6 +681,22 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the phone's storage, which render may not
     if (drive.phase === "idle") setResume(readResume());
   }, [drive.phase]);
+  // the legal limit of the road we are on (only where OpenStreetMap has it)
+  const [speed, setSpeed] = useState<{ kmh: number; caption: string } | null>(null);
+  const speedMisses = useRef(0);
+  const speedRoute = drive.route;
+  useEffect(() => {
+    if (drive.phase !== "active" || !you) return;
+    let off = false;
+    void loadSpeedCell(speedCellOf(you.lat, you.lng)).then((ways) => {
+      if (off) return;
+      const course = speedRoute ? roadBearing(speedRoute.coords, you.lat, you.lng) : null;
+      const hit = limitHere(ways, you.lat, you.lng, course, new Date());
+      if (hit) { speedMisses.current = 0; setSpeed({ kmh: hit.limit.kmh, caption: hit.limit.hasTimed ? timedCaption(hit.rec) : "" }); }
+      else if (++speedMisses.current >= 4) setSpeed(null); // a short gap (a junction) keeps the last sign
+    });
+    return () => { off = true; };
+  }, [drive.phase, you, speedRoute]);
   // spoken turns, off until the driver switches them on
   const [voice, setVoice] = useState(false);
   useEffect(() => {
@@ -1017,6 +1036,9 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
       {navigating && (
         <div className="dp-dock" ref={dockRef}>
           <div className="nav-float">
+            {drive.phase === "active" && speed && (
+              <span className="speed-sign" role="img" aria-label={`${PANEL[lang].speedLimit} ${speed.kmh}`}><b>{speed.kmh}</b>{speed.caption && <small>{speed.caption}</small>}</span>
+            )}
             {drive.phase === "active" && drive.street && <span className="nav-street">{drive.street}</span>}
             {drive.phase === "active" && typeof speechSynthesis !== "undefined" && (
               <button className="btn nav-recentre" aria-pressed={voice} onClick={toggleVoice}>{voice ? "🔊" : "🔇"} {voice ? PANEL[lang].voiceOn : PANEL[lang].voiceOff}</button>

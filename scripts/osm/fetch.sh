@@ -11,3 +11,7 @@ osmium tags-filter data/osm/berlin-latest.osm.pbf \
 osmium export data/osm/parking.osm.pbf -f geojsonseq -u type_id -o data/osm/parking.geojsonseq --overwrite
 rm -f data/osm/zones.json   # refresh the official zones as well
 npx tsx scripts/osm/build.ts
+# speed limits (after build.ts, which clears public/parking)
+osmium tags-filter data/osm/berlin-latest.osm.pbf w/maxspeed,maxspeed:conditional,zone:maxspeed,maxspeed:forward -o data/osm/speed.osm.pbf --overwrite
+osmium export data/osm/speed.osm.pbf -f geojsonseq -u type_id -o data/osm/speed.geojsonseq --overwrite
+npx tsx scripts/osm/speed.ts

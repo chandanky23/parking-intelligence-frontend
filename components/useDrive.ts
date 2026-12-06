@@ -7,7 +7,6 @@ import { currentStreet, nextTurn, onRoad, roadBearing, type Turn } from "@/lib/d
 import { getPosition } from "@/lib/client/geo";
 import { track } from "@/lib/client/track";
 import { savePending } from "@/lib/drive/pending";
-import { isDarkNow } from "@/lib/client/theme";
 import type { PromptContext } from "./ArrivalPrompt";
 
 export interface DriveTarget { lat: number; lng: number; place: string | null; side: "l" | "r" | null; name: string }
@@ -75,8 +74,8 @@ export function useDrive(opts: { map: RefObject<MLMap | null>; ml: RefObject<typ
     if (!m || !ready || m.getSource("route")) return;
     m.addSource("route", { type: "geojson", data: EMPTY });
     const before = m.getLayer("you-halo") ? "you-halo" : undefined;
-    m.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": isDarkNow() ? "#000000" : "#0e1b4d", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 7, 18, 14] } }, before);
-    m.addLayer({ id: "route-line", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#d6f53b", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 4, 18, 9] } }, before);
+    m.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 7, 18, 14] } }, before);
+    m.addLayer({ id: "route-line", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#2f6bff", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 4, 18, 9] } }, before);
   }, [mapRef, ready]);
 
   useEffect(() => {

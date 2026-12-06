@@ -125,8 +125,8 @@ export function WalkBack({ lang, lat, lng, onClose }: { lang: Locale; lat: numbe
         if (dark) liftDarkBase(map);
         map.addSource("walk", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         const round = { "line-cap": "round", "line-join": "round" } as const;
-        map.addLayer({ id: "walk-casing", type: "line", source: "walk", layout: round, paint: { "line-color": dark ? "#000000" : "#0e1b4d", "line-width": 12 } });
-        map.addLayer({ id: "walk", type: "line", source: "walk", layout: round, paint: { "line-color": "#d6f53b", "line-width": 8 } });
+        map.addLayer({ id: "walk-casing", type: "line", source: "walk", layout: round, paint: { "line-color": "#ffffff", "line-width": 12 } });
+        map.addLayer({ id: "walk", type: "line", source: "walk", layout: round, paint: { "line-color": "#2f6bff", "line-width": 8 } });
         draw();
         placeArrow();
         showBoth();
