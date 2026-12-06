@@ -85,3 +85,22 @@ export function cancelReminders(spotId: string) {
     credentials: "include",
   }).catch(() => null);
 }
+
+/** Share what the driver chose to share about a street (street id and side only). Fire and forget: a failure changes nothing for them. */
+export function sendReports(place: string, side: "l" | "r" | null, tags: string[]) {
+  return Promise.all(tags.map((tag) => fetch(`${BASE}/api/reports`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ place, side, tag }),
+  }).catch(() => null)));
+}
+
+/** What other drivers reported on up to 6 streets (only what has enough different devices). */
+export async function fetchReports(places: string[], signal?: AbortSignal): Promise<Record<string, import("@/lib/reports").ReportCounts>> {
+  try {
+    const r = await fetch(`${BASE}/api/reports?places=${places.slice(0, 6).map(encodeURIComponent).join(",")}`, { signal });
+    if (!r.ok) return {};
+    return ((await r.json()) as { byPlace?: Record<string, import("@/lib/reports").ReportCounts> }).byPlace ?? {};
+  } catch { return {}; }
+}

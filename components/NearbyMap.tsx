@@ -33,7 +33,9 @@ import { holidayNotice } from "@/lib/content/holiday";
 import { PLACES } from "@/lib/content/places";
 import { MAX_PLACES, placesStore } from "@/lib/client/places";
 import { historyStore } from "@/lib/client/history";
+import { fetchReports, sendReports } from "@/lib/client/api";
 import { recentPins } from "@/lib/mine";
+import type { LiveTag, ReportCounts } from "@/lib/reports";
 import { zoneAt } from "@/lib/osm/places";
 import { ArrivalPrompt, type PromptContext } from "./ArrivalPrompt";
 import { findAlternatives, type Alt } from "@/lib/osm/alternatives";
@@ -199,6 +201,9 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     wasDriving.current = drive.phase !== "idle";
   }, [drive.phase]);
   const [stats, setStats] = useState<{ n: number; yes: number } | null>(null);
+  const [community, setCommunity] = useState<ReportCounts | null>(null);
+  const [usual, setUsual] = useState<"easy" | "hard" | null>(null);
+  const [reported, setReported] = useState(false);
   const [late, setLate] = useState<PromptContext | null>(null);
   const [zoneList, setZoneList] = useState<ZoneRow[]>([]);
 
@@ -594,11 +599,15 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
   // what other drivers found here (only shown once enough have answered)
   const placeId = panel?.streets[0]?.way.id;
   useEffect(() => {
-    if (!placeId) { const id = setTimeout(() => setStats(null), 0); return () => clearTimeout(id); }
+    if (!placeId) { const id = setTimeout(() => { setStats(null); setCommunity(null); setUsual(null); }, 0); return () => clearTimeout(id); }
     const ctl = new AbortController();
     fetch(`/api/outcomes?place=${encodeURIComponent(placeId)}`, { signal: ctl.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { stats: { n: number; yes: number } | null } | null) => setStats(j?.stats ?? null))
+      .catch(() => {});
+    fetch(`/api/reports?place=${encodeURIComponent(placeId)}`, { signal: ctl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { counts: ReportCounts | null; usual: "easy" | "hard" | null } | null) => { setCommunity(j?.counts ?? null); setUsual(j?.usual ?? null); setReported(false); })
       .catch(() => {});
     return () => ctl.abort();
   }, [placeId]);
@@ -656,6 +665,23 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- derived from the street lines held in a ref, which render may not read
     setParkAhead(bothSides(merge(parkingAhead(lines, drive.route.coords, you))));
   }, [showHead, at, you, drive.route, cells, profile]);
+  // what drivers reported about the streets just ahead (only live ones matter on the strip)
+  const [aheadFlags, setAheadFlags] = useState<Record<string, LiveTag | undefined>>({});
+  const aheadIds = showHead ? [...new Set(parkAhead.slice(0, 3).map((a) => a.key.slice(0, -1)))].join(",") : "";
+  useEffect(() => {
+    if (!aheadIds) return;
+    const ctl = new AbortController();
+    void fetchReports(aheadIds.split(","), ctl.signal).then((by) => {
+      const f: Record<string, LiveTag | undefined> = {};
+      for (const a of parkAhead.slice(0, 3)) {
+        const c = by[a.key.slice(0, -1)];
+        f[a.key] = c?.closed ? "closed" : c?.full ? "full" : c?.found ? "found" : undefined;
+      }
+      setAheadFlags(f);
+    });
+    return () => ctl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch when the set of streets ahead changes, not on every metre
+  }, [aheadIds]);
   useEffect(() => {
     const m = mapRef.current;
     if (!m || !ready) return;
@@ -879,6 +905,32 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
               </button>
               {stats && <span className="small grow">{fmt(t.outStats, { y: stats.yes, n: stats.n })}</span>}
             </div>
+            {(community || usual) && (
+              <div className="community small" role="note">
+                {community?.closed && <p className="zone-note" style={{ margin: 0 }}>⚠ {PLACES[lang].community.closed}</p>}
+                {community?.full && <p className="zone-note" style={{ margin: 0 }}>⚠ {PLACES[lang].community.full}</p>}
+                {community?.found && <p style={{ margin: 0 }}>✓ {PLACES[lang].community.found}</p>}
+                {usual && <p style={{ margin: 0 }}>{usual === "easy" ? PLACES[lang].community.usualEasy : PLACES[lang].community.usualHard}</p>}
+                {community?.sign && <p className="zone-note" style={{ margin: 0 }}>⚠ {fmt(PLACES[lang].community.sign, { n: community.sign })}</p>}
+                {community?.machine && <p className="zone-note" style={{ margin: 0 }}>⚠ {fmt(PLACES[lang].community.machine, { n: community.machine })}</p>}
+                {(community?.easy || community?.hard) && <p style={{ margin: 0 }}>{fmt(PLACES[lang].community.spots, { easy: community.easy ?? 0, hard: community.hard ?? 0 })}</p>}
+              </div>
+            )}
+            <div className="quick-report">
+              <span className="small">{reported ? PLACES[lang].report.thanks : PLACES[lang].report.title}</span>
+              {!reported && (
+                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                  {(["found", "full", "closed"] as const).map((tag) => (
+                    <button key={tag} type="button" className="pill pill--btn" onClick={() => {
+                      setReported(true);
+                      void sendReports(panel.streets[0].way.id, null, [tag]);
+                      track("report_shared", { tags: 1 });
+                    }}>{PLACES[lang].report[tag]}</button>
+                  ))}
+                </div>
+              )}
+              {!reported && <small className="muted">{PLACES[lang].report.hint}</small>}
+            </div>
             {panel.bay && (
               <div className="small row" style={{ gap: 8 }}>
                 <BaySymbol kind={panel.bay.k} size={18} />
@@ -1073,7 +1125,7 @@ export function NearbyMap({ lang, t, tv, back }: Props) {
           )}
         </div>
       )}
-      {showHead && <ParkHead lang={lang} items={parkAhead} />}
+      {showHead && <ParkHead lang={lang} items={parkAhead} flags={aheadFlags} />}
       {navigating && (
         <div className="dp-dock" ref={dockRef}>
           <div className="nav-float">

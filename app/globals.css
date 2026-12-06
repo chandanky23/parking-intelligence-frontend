@@ -526,3 +526,11 @@ h1, h2, h3, .btn { font-family: var(--font-road), var(--font-geist), sans-serif;
 .speed-now small { font-size: 11px; opacity: .75; margin-top: 2px; }
 .speed-now[data-over="true"] b { color: #ff6b6b; }
 .speed-box .speed-sign { width: 60px; height: 60px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 6px solid #d92b2b; color: #111; display: grid; place-items: center; box-shadow: none; }
+.endsheet-share { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--paper-2); border: 1px solid var(--line-strong); cursor: pointer; }
+.endsheet-share input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--lime); flex: none; }
+.endsheet-share span { display: flex; flex-direction: column; gap: 2px; }
+.endsheet-share small { font-size: 12.5px; opacity: .75; }
+.community { display: flex; flex-direction: column; gap: 6px; }
+.quick-report { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--paper-2); border: 1px solid var(--line-strong); }
+.pill--btn { cursor: pointer; border: 1px solid var(--line-strong); background: transparent; color: inherit; font: inherit; padding: 8px 14px; min-height: 40px; border-radius: 999px; }
+.ph-flag { font-style: normal; color: #ffb347; }

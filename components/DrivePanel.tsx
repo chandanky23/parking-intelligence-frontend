@@ -7,6 +7,7 @@ import { formatKm, formatMin, type Lane } from "@/lib/drive/route";
 import type { Turn } from "@/lib/drive/nav";
 import type { Ahead } from "@/lib/drive/ahead";
 import { CLASS_COLOR } from "@/lib/osm/style";
+import type { LiveTag } from "@/lib/reports";
 
 const TURN_PATH: Record<string, string> = { right: "M7 21V10a2 2 0 0 1 2-2h9M13 3l5 5-5 5", left: "M17 21V10a2 2 0 0 0-2-2H6M11 3L6 8l5 5", straight: "M12 21V4M6 10l6-6 6 6" };
 
@@ -124,7 +125,7 @@ function RoadIcon({ side, color }: { side: Ahead["side"]; color: string }) {
 }
 
 /** The strip at the top while looking for a space: what kind of parking comes next, on which side, and how far. */
-export function ParkHead({ lang, items }: { lang: Locale; items: Ahead[] }) {
+export function ParkHead({ lang, items, flags = {} }: { lang: Locale; items: Ahead[]; flags?: Record<string, LiveTag | undefined> }) {
   const A = PANEL[lang].ahead;
   const when = (a: Ahead) => (a.distM < 15 ? A.here : fmt(A.inD, { d: formatKm(a.distM, lang) }));
   const [first, ...rest] = items;
@@ -134,13 +135,13 @@ export function ParkHead({ lang, items }: { lang: Locale; items: Ahead[] }) {
         <>
           <div className="ph-main">
             <RoadIcon side={first.side} color={CLASS_COLOR[first.cls]} />
-            <span className="ph-text"><b>{A.phrase[first.cls]}</b><span>{A.side[first.side]}</span></span>
+            <span className="ph-text"><b>{A.phrase[first.cls]}</b><span>{A.side[first.side]}{flags[first.key] && <> · <span className="ph-flag">⚠ {A.flag[flags[first.key]!]}</span></>}</span></span>
             <em>{when(first)}</em>
           </div>
           {rest[0] && (
             <div className="ph-next">
               <i style={{ background: CLASS_COLOR[rest[0].cls] }} aria-hidden />
-              {A.phrase[rest[0].cls]} · {A.side[rest[0].side]} · {when(rest[0])}
+              {A.phrase[rest[0].cls]} · {A.side[rest[0].side]} · {when(rest[0])}{flags[rest[0].key] && ` · ⚠ ${A.flag[flags[rest[0].key]!]}`}
             </div>
           )}
         </>

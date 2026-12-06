@@ -9,7 +9,10 @@ import { spotStore } from "@/lib/client/store";
 import { historyStore, recordEnd } from "@/lib/client/history";
 import { tagVisit, type Tag } from "@/lib/history";
 import { EndSheet } from "./EndSheet";
-import { cancelReminders } from "@/lib/client/api";
+import { cancelReminders, sendReports } from "@/lib/client/api";
+import { sharable } from "@/lib/reports";
+import { cellsAround, loadCell } from "@/lib/osm/cells";
+import { nearestWays } from "@/lib/osm/query";
 import { Icon } from "./Icon";
 import { duration } from "./VerdictCard";
 import { ProofPanel } from "./ProofPanel";
@@ -40,8 +43,17 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
     return <p className="lead center">{t.invalid}</p>;
   }
 
-  const finish = (id: string, tags?: Tag[], note = "") => {
+  const finish = (id: string, tags?: Tag[], note = "", share = false) => {
     void cancelReminders(id);
+    if (share && tags) {
+      // only what the driver ticked and chose to share: the street (id and side) and the tags, nothing else
+      const found = sharable(tags);
+      void (async () => {
+        const cells = (await Promise.all(cellsAround(lat, lng).map(loadCell))).filter((c) => c !== null);
+        const near = nearestWays(cells, lat, lng, 40)[0];
+        if (near && found.length) { await sendReports(near.way.id, near.side, found); track("report_shared", { tags: found.length }); }
+      })().catch(() => {});
+    }
     if (tags) historyStore.write(tagVisit(historyStore.read(), id, tags, note));
     recordEnd(id);
     spotStore.write(null);
@@ -83,7 +95,7 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
           lang={lang}
           onCancel={() => setEnding(false)}
           onSkip={() => finish(mine.id)}
-          onDone={(tags, note) => finish(mine.id, tags, note)}
+          onDone={(tags, note, share) => finish(mine.id, tags, note, share)}
         />
       )}
       <Link href={`/${lang}`} className="btn btn--text">{home}</Link>
