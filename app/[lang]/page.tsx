@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
 import { Icon } from "@/components/Icon";
-import { LangSwitch } from "@/components/Chrome";
+import { LangSwitch, ShareApp } from "@/components/Chrome";
 import { PLACES } from "@/lib/content/places";
 import { ScanActions } from "@/components/ScanActions";
 import { Splash } from "@/components/Splash";
@@ -25,6 +25,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
           <span className="city">{t.common.city}</span>
         </span>
         <nav className="row">
+          <ShareApp lang={l} title={t.common.appName} />
           <Link href={`/${lang}/settings`} className="btn btn--icon" aria-label={t.common.settings}>
             <Icon.Settings size={16} />
           </Link>

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Dict } from "@/lib/i18n/de";
 import { fmt, smartTime, type Locale } from "@/lib/i18n/config";
@@ -26,6 +26,7 @@ const PROOF_KINDS = ["sign" as const, "ticket" as const, "car" as const];
 /** Public share page. All state lives in the URL – works for anyone, no account or database needed. */
 export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; home: string }) {
   const q = useSearchParams();
+  const router = useRouter();
   const lat = Number(q.get("lat"));
   const lng = Number(q.get("lng"));
   const until = q.get("u");
@@ -57,6 +58,8 @@ export function SpotView({ lang, t, home }: { lang: Locale; t: Dict["spot"]; hom
     if (tags) historyStore.write(tagVisit(historyStore.read(), id, tags, note));
     recordEnd(id);
     spotStore.write(null);
+    // the car is gone: leave this page, or it would still offer to walk to it (replace, so "back" does not return here)
+    router.replace(`/${lang}`);
   };
   const openWalk = () => { setWalking(true); track("walk_back_started", {}); };
   const left = until ? Math.round((new Date(until).getTime() - now.getTime()) / 60000) : null;

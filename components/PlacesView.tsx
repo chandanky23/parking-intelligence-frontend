@@ -5,7 +5,8 @@ import { fmt, type Locale } from "@/lib/i18n/config";
 import { PLACES } from "@/lib/content/places";
 import { MAX_PLACES, placesStore } from "@/lib/client/places";
 import { historyStore } from "@/lib/client/history";
-import { useMounted } from "@/lib/client/store";
+import { spotStore, useMounted } from "@/lib/client/store";
+import { cancelReminders } from "@/lib/client/api";
 import { track } from "@/lib/client/track";
 import { PAGE, parkedMinutes, type Visit } from "@/lib/history";
 import { distanceM } from "@/lib/osm/geo";
@@ -42,6 +43,14 @@ export function PlacesView({ lang }: { lang: Locale }) {
     placesStore.write([...places, { id: crypto.randomUUID(), label: v.street ?? c.unnamed, lat: v.lat, lng: v.lng, zone: v.zone }]);
     track("place_saved", {});
   };
+  // deleting the entry of the car that is parked right now also forgets the parked car (and its reminders)
+  const forgetSpot = (ids: string[]) => {
+    const spot = spotStore.read();
+    if (!spot || !ids.includes(spot.id)) return;
+    void cancelReminders(spot.id);
+    spotStore.write(null);
+  };
+  const remove = (id: string) => { forgetSpot([id]); historyStore.write(history.filter((x) => x.id !== id)); };
   const links = (lat: number, lng: number) => (
     <>
       <Link className="pill" href={`/${lang}/nearby?at=${lat.toFixed(6)},${lng.toFixed(6)}`}><Icon.Map size={14} /> {c.showMap}</Link>
@@ -100,7 +109,7 @@ export function PlacesView({ lang }: { lang: Locale }) {
                     <span className="small">{[when(v.parkedAt), min ? fmt(c.parkedFor, { d: duration(lang, min) }) : null, v.zone ? fmt(c.zone, { z: v.zone }) : null].filter(Boolean).join(" · ")}</span>
                   </span>
                   <button type="button" className="btn btn--icon" aria-pressed={!!fav} aria-label={`${c.save}: ${v.street ?? c.unnamed}`} disabled={!fav && places.length >= MAX_PLACES} onClick={() => toggle(v)}>{fav ? "★" : "☆"}</button>
-                  <button type="button" className="btn btn--icon" aria-label={`${c.remove}: ${when(v.parkedAt)}`} onClick={() => historyStore.write(history.filter((x) => x.id !== v.id))}><Icon.Close size={14} /></button>
+                  <button type="button" className="btn btn--icon" aria-label={`${c.remove}: ${when(v.parkedAt)}`} onClick={() => remove(v.id)}><Icon.Close size={14} /></button>
                 </div>
                 {(v.tags?.length || v.note) && (
                   <div className="chips">
@@ -119,7 +128,7 @@ export function PlacesView({ lang }: { lang: Locale }) {
       <p className="small" style={{ color: "var(--muted)" }}>{c.local}</p>
       {(places.length > 0 || history.length > 0) && <button type="button" className="btn btn--soft" onClick={exportAll}>{c.export}</button>}
       {tab === "history" && history.length > 0 && (
-        <button type="button" className="btn btn--text" style={{ color: "var(--bad)" }} onClick={() => { if (confirm(c.clearAsk)) historyStore.write(null); }}>{c.clear}</button>
+        <button type="button" className="btn btn--text" style={{ color: "var(--bad)" }} onClick={() => { if (confirm(c.clearAsk)) { forgetSpot(history.map((v) => v.id)); historyStore.write(null); } }}>{c.clear}</button>
       )}
     </div>
   );
